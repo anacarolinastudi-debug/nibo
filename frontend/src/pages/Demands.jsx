@@ -667,7 +667,7 @@ export default function Demands() {
   const [users, setUsers] = useState([]);
   async function load() {
     const [a, b, c, d, e, f] = await Promise.all([
-      api.get("/demands"),
+      api.get("/demands", { params: { archived: "all" } }),
       api.get("/clients"),
       api.get("/demands/templates/list"),
       api.get("/demands/processes/list"),
@@ -688,7 +688,9 @@ export default function Demands() {
     () =>
       tasks.filter(
         (t) =>
-          (!status || t.status === status) &&
+          (status === "ARCHIVED"
+            ? t.client?.active === false
+            : t.client?.active !== false && (!status || t.status === status)) &&
           `${t.title} ${t.client?.name || ""}`
             .toLowerCase()
             .includes(query.toLowerCase()),
@@ -746,6 +748,7 @@ export default function Demands() {
                     {v}
                   </option>
                 ))}
+                <option value="ARCHIVED">Arquivadas</option>
               </select>
             </div>
             <div className="overflow-x-auto rounded border">

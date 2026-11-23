@@ -41,8 +41,10 @@ function buildScopeFilter(user) {
   return { client: { accountingFirmId: user.accountingFirmId } };
 }
 
+// Tarefas de cliente arquivado saem das listas; as concluídas ficam como histórico.
+// Com ?archived=all a lista traz também as arquivadas.
 async function list(req, res) {
-  const { status, clientId, assignedToId, category } = req.query;
+  const { status, clientId, assignedToId, category, archived } = req.query;
 
   const where = {
     ...buildScopeFilter(req.user),
@@ -50,13 +52,14 @@ async function list(req, res) {
     ...(clientId ? { clientId } : {}),
     ...(assignedToId ? { assignedToId } : {}),
     ...(category ? { category } : {}),
+    ...(archived === 'all' ? {} : { OR: [{ client: { active: true } }, { status: 'DONE' }] }),
   };
 
   const demands = await prisma.demand.findMany({
     where,
     orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }],
     include: {
-      client: { select: { id: true, name: true, code: true, cnpj: true, taxRegime: true } },
+      client: { select: { id: true, name: true, code: true, cnpj: true, taxRegime: true, active: true, exitDate: true } },
       assignedTo: { select: { id: true, name: true } },
       _count: { select: { comments: true, attachments: true } },
     },
@@ -168,7 +171,7 @@ async function removeTemplate(req, res) {
   await prisma.taskTemplate.update({ where: { id: existing.id }, data: { active: false } }); res.status(204).send();
 }
 async function listProcesses(req, res) {
-  res.json(await prisma.taskProcess.findMany({ where: { accountingFirmId: req.user.accountingFirmId }, orderBy: { startDate: 'desc' }, include: { client: { select: { id: true, name: true } }, responsible: { select: { id: true, name: true } } } }));
+  res.json(await prisma.taskProcess.findMany({ where: { accountingFirmId: req.user.accountingFirmId, client: { active: true } }, orderBy: { startDate: 'desc' }, include: { client: { select: { id: true, name: true } }, responsible: { select: { id: true, name: true } } } }));
 }
 async function createProcess(req, res) {
   const data = processSchema.parse(req.body);

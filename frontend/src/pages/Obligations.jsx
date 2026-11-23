@@ -2241,6 +2241,11 @@ function buildMonth(year, month) {
   });
 }
 
+// Cliente arquivado: tarefas em aberto ficam arquivadas; as já baixadas continuam no histórico.
+function isArchivedTask(client, taskStatus) {
+  return client?.active === false && !['CONCLUIDA', 'SEM_MOVIMENTO', 'COM_MOVIMENTO'].includes(taskStatus);
+}
+
 function buildCalendarTasks(links, year, month) {
   const storedMovements = getStoredMovementStatuses();
   return links
@@ -2252,6 +2257,7 @@ function buildCalendarTasks(links, year, month) {
       const statusRecords = link.statusRecords || [];
       const statusRecord = statusRecords.find((record) => record.year === year && record.month === month + 1);
       const taskStatus = storedMovements[statusStorageKey(link.id, year, month)] || statusRecord?.taskStatus || 'EM_ABERTO';
+      if (isArchivedTask(link.client, taskStatus)) return null;
       return {
         id: link.id,
         client: link.client.name,
@@ -2280,6 +2286,7 @@ function buildDemandCalendarTasks(demands, year, month, { includeUndated = false
       const baseDate = demand.dueDate ? new Date(demand.dueDate) : null;
       const isOriginalCompetence = baseDate ? baseDate.getFullYear() === year && baseDate.getMonth() === month : true;
       const taskStatus = isOriginalCompetence && demand.status === 'DONE' ? 'CONCLUIDA' : isOriginalCompetence && demand.status === 'IN_PROGRESS' ? 'EM_ANDAMENTO' : 'EM_ABERTO';
+      if (isArchivedTask(demand.client, taskStatus)) return null;
       return {
         id: `demand-${demand.id}-${year}-${month + 1}`,
         source: 'demand',

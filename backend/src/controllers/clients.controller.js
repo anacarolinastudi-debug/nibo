@@ -133,15 +133,36 @@ async function update(req, res) {
   const data = clientFields.partial().parse(req.body);
   const existing = await prisma.client.findFirst({ where: { id: req.params.id, ...firmWhere(req) } });
   if (!existing) return res.status(404).json({ error: 'Cliente não encontrado.' });
+  if (data.active === false && existing.active !== false) {
+    return res.status(400).json({ error: 'Use a opção Arquivar e informe a data de saída do cliente.' });
+  }
   clientSchema.parse({ ...existing, ...data });
-  const client = await prisma.client.update({ where: { id: existing.id }, data: prepareClientData(data, { existing }) });
+  const reactivating = data.active === true && existing.active === false;
+  const client = await prisma.client.update({
+    where: { id: existing.id },
+    data: { ...prepareClientData(data, { existing }), ...(reactivating ? { exitDate: null } : {}) },
+  });
   res.json(serializeClient(client, { includeGovbrAccess: true }));
 }
 
+// Converte "AAAA-MM-DD" em data (meio-dia UTC, para não mudar de dia no Brasil).
+// Devolve null se a data não existir no calendário.
+function parseExitDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(`${value}T12:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value ? date : null;
+}
+
+// Arquiva o cliente (ou corrige a data de saída de um já arquivado). As tarefas não
+// são alteradas: ficam arquivadas enquanto o cliente estiver arquivado.
 async function remove(req, res) {
   const existing = await prisma.client.findFirst({ where: { id: req.params.id, ...firmWhere(req) } });
   if (!existing) return res.status(404).json({ error: 'Cliente não encontrado.' });
-  await prisma.client.update({ where: { id: existing.id }, data: { active: false } });
+  const exitDate = parseExitDate(req.body?.exitDate);
+  if (!exitDate) return res.status(400).json({ error: 'Informe a data de saída do cliente.' });
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+  if (req.body.exitDate > today) return res.status(400).json({ error: 'A data de saída não pode ser futura.' });
+  await prisma.client.update({ where: { id: existing.id }, data: { active: false, exitDate } });
   res.status(204).send();
 }
 
