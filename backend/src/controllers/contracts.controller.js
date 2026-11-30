@@ -1,4 +1,5 @@
 const { z } = require('zod');
+const { Prisma } = require('@prisma/client');
 const { chromium } = require('playwright');
 const prisma = require('../lib/prisma');
 const { lookupCnpj } = require('../services/cnpjLookup.service');
@@ -51,7 +52,8 @@ const updateSchema = z.object({
   startDate: z.coerce.date(),
   monthlyFee: z.coerce.number().positive('Informe o valor mensal.'),
   services: z.array(z.string()).min(1, 'Selecione pelo menos um serviço.').refine((list) => list.every((key) => SERVICE_KEYS.has(key)), 'Serviço inválido.'),
-  contratante: contratanteSchema,
+  // Campos vazios guardados como null em contratos antigos não podem impedir a edição.
+  contratante: z.preprocess((value) => (value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([, v]) => v !== null)) : value), contratanteSchema),
   textos: z.record(z.string().max(8000, 'Texto de cláusula muito longo.')).optional(),
 });
 
@@ -169,7 +171,8 @@ async function update(req, res) {
       monthlyFee: data.monthlyFee,
       services: data.services,
       contratante: { ...data.contratante, cnpj: existing.cnpj },
-      textos: textosParaGuardar(data.textos),
+      // Campo JSON opcional: "nenhum texto próprio" precisa ir como Prisma.DbNull (null puro o banco recusa).
+      textos: textosParaGuardar(data.textos) ?? Prisma.DbNull,
     },
   });
   res.json(serializeContract(contract));
