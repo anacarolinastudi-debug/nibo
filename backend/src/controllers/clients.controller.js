@@ -111,7 +111,7 @@ async function list(req, res) {
   const clients = await prisma.client.findMany({
     where: clientScope(req),
     orderBy: { name: 'asc' },
-    include: { _count: { select: { demands: true, contacts: true, obligationLinks: true } } },
+    include: { _count: { select: { demands: true, contacts: true, obligationLinks: { where: { active: true } } } } },
   });
   res.json(clients.map((client) => serializeClient(client)));
 }

@@ -189,6 +189,36 @@ async function getLinksMatrix(req, res) {
   res.json({ clients, obligations, links });
 }
 
+const bulkLinkSchema = z.object({
+  clientId: z.string(),
+  obligationIds: z.array(z.string()).min(1),
+  startsAt: z.string().datetime(),
+});
+
+// Vincula várias obrigações a um cliente de uma vez (tudo ou nada).
+// Vínculos que já estão ativos não são alterados.
+async function linkClientObligations(req, res) {
+  const data = bulkLinkSchema.parse(req.body);
+  const obligationIds = [...new Set(data.obligationIds)];
+  const client = await prisma.client.findFirst({ where: { id: data.clientId, ...firmWhere(req), active: true } });
+  if (!client) return res.status(404).json({ error: 'Cliente não encontrado ou arquivado.' });
+  const found = await prisma.obligation.count({ where: { id: { in: obligationIds }, ...firmWhere(req), status: 'ATIVO' } });
+  if (found !== obligationIds.length) return res.status(404).json({ error: 'Alguma obrigação selecionada não existe mais. Atualize a página.' });
+
+  const activeLinks = await prisma.clientObligation.findMany({ where: { clientId: client.id, active: true }, select: { obligationId: true } });
+  const alreadyLinked = new Set(activeLinks.map((link) => link.obligationId));
+  const startsAt = new Date(data.startsAt);
+  const operations = obligationIds
+    .filter((obligationId) => !alreadyLinked.has(obligationId))
+    .map((obligationId) => prisma.clientObligation.upsert({
+      where: { clientId_obligationId: { clientId: client.id, obligationId } },
+      update: { active: true, responsibleId: req.user.id, startsAt, endsAt: null },
+      create: { clientId: client.id, obligationId, responsibleId: req.user.id, startsAt },
+    }));
+  await prisma.$transaction(operations);
+  res.status(201).json({ linked: operations.length });
+}
+
 async function upsertClientObligation(req, res) {
   const data = linkSchema.parse(req.body);
   const client = await prisma.client.findFirst({ where: { id: data.clientId, ...firmWhere(req) } });
@@ -597,6 +627,7 @@ async function downloadProtocolFile(req, res) {
 }
 
 module.exports = {
+  linkClientObligations,
   syncConferenceDrive,
   approveProtocol,
   downloadProtocolFile,
