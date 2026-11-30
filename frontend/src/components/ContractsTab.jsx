@@ -181,10 +181,98 @@ function NewContractDrawer({ services, onClose, onSaved }) {
   </Drawer>;
 }
 
+function EditContractDrawer({ contract, services, clausulas, padrao, onClose, onSaved }) {
+  const [startDate, setStartDate] = useState(String(contract.startDate || today()).slice(0, 10));
+  const [monthlyFee, setMonthlyFee] = useState(String(contract.monthlyFee).replace('.', ','));
+  const [selected, setSelected] = useState(contract.services || []);
+  const [contratante, setContratante] = useState({ ...(contract.contratante || {}) });
+  const [textos, setTextos] = useState(() => Object.fromEntries(clausulas.map((item) => [item.chave, contract.textos?.[item.chave] ?? padrao[item.chave]])));
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const setC = (key, value) => setContratante((current) => ({ ...current, [key]: value }));
+  const setT = (chave, valor) => setTextos((current) => ({ ...current, [chave]: valor }));
+  const toggle = (key) => setSelected((current) => (current.includes(key) ? current.filter((item) => item !== key) : [...current, key]));
+  const ehServico = (chave) => chave.startsWith('servico:');
+  const visiveis = clausulas.filter((item) => !ehServico(item.chave) || selected.includes(item.chave.slice(8)));
+  const grupos = [...new Set(visiveis.map((item) => item.grupo))];
+
+  async function save(abrirPdf) {
+    setError('');
+    if (parseMoney(monthlyFee) <= 0) { setError('Informe o valor mensal.'); return; }
+    if (!selected.length) { setError('Selecione pelo menos um serviço.'); return; }
+    setSaving(true);
+    const win = abrirPdf ? window.open('', '_blank') : null;
+    try {
+      await api.put(`/contracts/${contract.id}`, { startDate, monthlyFee: parseMoney(monthlyFee), services: selected, contratante, textos });
+      if (abrirPdf) await openPdf(contract.id, win);
+      onSaved();
+    } catch (err) {
+      if (win && !win.closed) win.close();
+      setError(errorText(err, 'Não foi possível salvar o contrato.'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <Drawer title={`Editar contrato ${String(contract.number).padStart(4, '0')}`} onClose={onClose} footer={<><button type="button" onClick={onClose} className="rounded border px-5 py-2">Cancelar</button><button type="button" disabled={saving} onClick={() => save(false)} className="rounded border border-[#2693d2] px-5 py-2 text-[#16829b] disabled:opacity-50">Salvar</button><button type="button" disabled={saving} onClick={() => save(true)} className="rounded bg-[#2693d2] px-5 py-2 text-white disabled:opacity-50">{saving ? 'Salvando…' : 'Salvar e abrir PDF'}</button></>}>
+    <p className="mb-5 rounded bg-[#f4f7fb] px-4 py-3 text-sm text-[#4a555b]">As mudanças valem para os PDFs gerados daqui para frente. Um contrato já assinado não muda sozinho: se precisar, gere um novo PDF e assine de novo.</p>
+
+    <section className="grid grid-cols-3 gap-5 rounded bg-[#fafafa] p-5">
+      <Field required type="date" label="Data de início" value={startDate} onChange={setStartDate} />
+      <Field required label="Valor mensal (R$)" value={monthlyFee} onChange={setMonthlyFee} placeholder="1.320,00" />
+      <p className="self-end pb-2 text-sm text-[#68737a]">CNPJ: <b>{contract.cnpj}</b></p>
+    </section>
+
+    <section className="mt-6">
+      <h3 className="mb-3 font-semibold">Serviços prestados <b className="text-red-600">*</b></h3>
+      <div className="grid grid-cols-2 gap-3">
+        {services.map((item) => <label key={item.key} className={`flex cursor-pointer items-center gap-3 rounded border px-4 py-3 text-sm ${selected.includes(item.key) ? 'border-[#2693d2] bg-[#eef7fd]' : 'border-[#dfe5e8]'}`}>
+          <input type="checkbox" checked={selected.includes(item.key)} onChange={() => toggle(item.key)} />{item.label}
+        </label>)}
+      </div>
+    </section>
+
+    <section className="mt-6">
+      <h3 className="mb-3 font-semibold">Contratante</h3>
+      <div className="grid grid-cols-4 gap-4">
+        <Field className="col-span-4" required label="Razão social" value={contratante.razaoSocial} onChange={(v) => setC('razaoSocial', v)} />
+        <Field label="CEP" value={contratante.cep} onChange={(v) => setC('cep', v)} />
+        <Field className="col-span-2" label="Logradouro" value={contratante.logradouro} onChange={(v) => setC('logradouro', v)} />
+        <Field label="Número" value={contratante.numero} onChange={(v) => setC('numero', v)} />
+        <Field label="Complemento" value={contratante.complemento} onChange={(v) => setC('complemento', v)} />
+        <Field label="Bairro" value={contratante.bairro} onChange={(v) => setC('bairro', v)} />
+        <Field label="Município" value={contratante.cidade} onChange={(v) => setC('cidade', v)} />
+        <Field label="UF" value={contratante.uf} onChange={(v) => setC('uf', v.toUpperCase().slice(0, 2))} />
+        <Field className="col-span-2" label="Representante" value={contratante.representanteNome} onChange={(v) => setC('representanteNome', v)} />
+        <Field label="Qualificação" value={contratante.representanteQualificacao} onChange={(v) => setC('representanteQualificacao', v)} />
+        <Field label="CPF do representante" value={contratante.representanteCpf} onChange={(v) => setC('representanteCpf', v)} />
+      </div>
+    </section>
+
+    <section className="mt-8">
+      <h3 className="mb-1 font-semibold">Texto das cláusulas</h3>
+      <p className="mb-4 text-xs text-[#78838a]">Edite à vontade. Onde aparecer a palavra indicada em "Use", o sistema coloca o dado do contrato (valor, datas, prazo, foro). Texto vazio volta ao padrão.</p>
+      {grupos.map((grupo) => <div key={grupo} className="mb-6">
+        <h4 className="mb-3 text-sm font-semibold uppercase tracking-wide text-[#4a555b]">{grupo}</h4>
+        {visiveis.filter((item) => item.grupo === grupo).map((item) => <div key={item.chave} className="mb-4">
+          <div className="mb-1 flex items-center justify-between gap-3 text-sm">
+            <b>{item.titulo}</b>
+            {textos[item.chave] !== padrao[item.chave] && <button type="button" onClick={() => setT(item.chave, padrao[item.chave])} className="text-xs text-[#16829b] hover:underline">Restaurar padrão</button>}
+          </div>
+          <textarea value={textos[item.chave] ?? ''} onChange={(e) => setT(item.chave, e.target.value)} rows={ehServico(item.chave) ? 3 : 5} aria-label={item.titulo} className="w-full rounded border border-[#d8dfe3] px-3 py-2 text-sm leading-relaxed outline-none focus:border-[#16829b]" />
+          {item.variaveis && <p className="mt-1 text-xs text-[#78838a]">Use: {item.variaveis}</p>}
+        </div>)}
+      </div>)}
+    </section>
+    {error && <p role="alert" className="mt-5 flex gap-2 rounded bg-red-50 px-3 py-2 text-sm text-red-700"><TriangleAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{error}</p>}
+  </Drawer>;
+}
+
 export default function ContractsTab() {
   const [contracts, setContracts] = useState([]);
   const [config, setConfig] = useState(null);
   const [drawer, setDrawer] = useState(null);
+  const [editing, setEditing] = useState(null);
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -229,6 +317,7 @@ export default function ContractsTab() {
             <td className="px-4 py-3 text-right">{money(item.monthlyFee)}</td>
             <td className="px-4 py-3"><span className={`rounded px-2 py-0.5 text-xs font-semibold ${item.status === 'ATIVO' ? 'bg-emerald-100 text-emerald-700' : 'bg-[#eceff1] text-[#68737a]'}`}>{item.status === 'ATIVO' ? 'Ativo' : 'Encerrado'}</span></td>
             <td className="px-4 py-3"><div className="flex justify-end gap-3 text-[#16829b]">
+              <button type="button" onClick={() => setEditing(item)} className="hover:underline">Editar</button>
               <button type="button" onClick={() => openPdf(item.id).catch(() => setNotice('Não foi possível abrir o PDF.'))} className="hover:underline">PDF</button>
               {item.status === 'ATIVO' ? <button type="button" onClick={() => setStatus(item, 'ENCERRADO')} className="hover:underline">Encerrar</button> : <button type="button" onClick={() => setStatus(item, 'ATIVO')} className="hover:underline">Reativar</button>}
             </div></td>
@@ -238,6 +327,7 @@ export default function ContractsTab() {
       </table>
     </div>
     {drawer?.startsWith('settings') && config && <SettingsDrawer initial={config.settings} onClose={() => setDrawer(null)} onSaved={(data) => { setConfig((c) => ({ ...c, ...data })); setDrawer(drawer === 'settings-then-new' && data.configured ? 'new' : null); }} />}
+    {editing && config && <EditContractDrawer contract={editing} services={config.services} clausulas={config.clausulas} padrao={config.padrao} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
     {drawer === 'new' && config && <NewContractDrawer services={config.services} onClose={() => setDrawer(null)} onSaved={() => { setDrawer(null); load(); }} />}
   </div>;
 }

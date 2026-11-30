@@ -124,19 +124,105 @@ function defaultSettings(firm) {
   };
 }
 
+// Texto padrão de cada cláusula. Os trechos entre {{ }} são preenchidos com os dados do contrato
+// (valor, datas, prazos, foro). Parágrafos são separados por linha em branco.
+// Cada contrato pode ter texto próprio (campo "textos"); sem isso, vale este padrão.
+const TEXTOS_PADRAO = {
+  sistematica: `1 - Os serviços serão executados nas dependências da CONTRATADA, cabendo à CONTRATANTE fornecer a documentação indispensável ao desempenho dos serviços, consistindo basicamente em: a) extratos de todas as contas correntes bancárias, inclusive aplicações, e documentos relativos aos lançamentos; b) notas fiscais de compra (entrada) e de venda (saída), com os arquivos XML, bem como a comunicação de eventual cancelamento; c) demais documentos relacionados à empresa.
+
+2 - A documentação deverá ser enviada pela CONTRATANTE de forma completa e em boa ordem, impreterivelmente até o dia {{prazoDocumentos}} de cada mês, por e-mail, WhatsApp ou pelo portal da CONTRATADA, a fim de que a escrituração seja efetuada em tempo hábil.
+
+3 - Todas as guias de impostos serão entregues antes do seu vencimento, desde que a documentação tenha sido entregue no prazo do item anterior. Por motivo de segurança para ambas as partes, a CONTRATADA não efetua pagamentos de impostos e taxas de qualquer natureza para clientes.
+
+Parágrafo único: a CONTRATADA não se responsabiliza por atrasos em informações e declarações, nem por suas consequências, como multas e encargos, decorrentes de documentos e arquivos não apresentados em tempo hábil.`,
+  honorarios: `Pela prestação dos serviços objeto deste contrato, a CONTRATANTE pagará à CONTRATADA honorários mensais no valor de {{valor}}, com vencimento nos dias {{diasPagamento}} de cada mês, a partir de {{dataInicio}}.`,
+  honorarioAnual: `Parágrafo único: ao final de cada exercício será cobrado um honorário adicional, no valor de uma mensalidade, referente às obrigações anuais executadas no período, com vencimento em dezembro. Em caso de rescisão, será cobrado proporcionalmente aos meses do exercício.`,
+  reajustes: `Os honorários serão reajustados anualmente, a contar do início deste contrato: a) pela variação do salário mínimo vigente; b) considerando a variação no volume de serviços; ou c) em comum acordo entre as partes.`,
+  mora: `Em caso de atraso no pagamento dos honorários, incidirão multa de 2% (dois por cento) sobre o valor devido e juros de mora de 1% (um por cento) ao mês, pro rata die, até a data do efetivo pagamento.
+
+Parágrafo único: a falta de pagamento de qualquer parcela de honorários faculta à CONTRATADA suspender a execução dos serviços, eximindo-se de qualquer responsabilidade pelos danos resultantes do período de paralisação, ou considerar rescindido o presente contrato.`,
+  extracontabeis: `Todos os serviços não incluídos neste contrato serão cobrados à parte, tais como: abertura, alteração e baixa de empresa, certidões negativas, recálculo de guias em atraso, parcelamentos, autenticação e registro de livros, cadastros e recadastramentos bancários e atendimento a fiscalizações.`,
+  materiais: `Custas, emolumentos, taxas exigidas por órgãos públicos, autenticações e reconhecimento de firmas necessários à execução dos serviços serão de responsabilidade da CONTRATANTE, mediante recibo discriminado acompanhado dos comprovantes de desembolso.`,
+  responsabilidades: `A CONTRATADA assume inteira responsabilidade pelos serviços técnicos realizados e pelas orientações escritas que prestar, estando os seus serviços baseados na documentação e nas informações apresentadas pela CONTRATANTE, não assumindo responsabilidade pelas consequências de informações, declarações ou documentação inidôneas ou incompletas, nem por omissão da CONTRATANTE ou pelo desrespeito às orientações prestadas.
+
+a) A CONTRATADA responderá por multas somente quando comprovada a sua exclusiva culpa, não incluindo correção monetária e juros sobre recolhimentos em atraso.
+
+b) Os documentos contábeis, em caso de transferência dos serviços a outro profissional, serão entregues após cumpridas as formalidades do Conselho Regional de Contabilidade{{crcUfTexto}}.`,
+  lgpd: `Os dados pessoais e as informações obtidas ou utilizadas por qualquer das partes em decorrência deste contrato serão coletados, utilizados, armazenados e mantidos de acordo com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018), exclusivamente para a execução dos serviços contratados e o cumprimento de obrigações legais.`,
+  prazo: `Este instrumento é feito por prazo indeterminado, iniciando-se em {{dataInicio}}, podendo ser rescindido a qualquer tempo, por qualquer das partes, mediante aviso prévio por escrito de no mínimo {{avisoPrevio}} ({{avisoPrevioExtenso}}) dias. A não observância deste prazo acarretará multa equivalente a 2 (dois) honorários mensais.
+
+Parágrafo único: caso a CONTRATANTE não coloque os documentos à disposição da CONTRATADA, por qualquer motivo, as obrigações não serão suspensas, permanecendo a de apresentar os documentos e de pagar os honorários.`,
+  foro: `As partes elegem o foro da Comarca de {{foro}}{{ufForo}} para dirimir quaisquer dúvidas oriundas deste contrato, com renúncia a qualquer outro, por mais privilegiado que seja.
+
+E, por estarem justas e contratadas, as partes assinam o presente instrumento em 2 (duas) vias de igual teor e forma, na presença das testemunhas abaixo.`,
+  servicosParagrafo: `Parágrafo único: não estão incluídos neste contrato serviços ou obrigações não relacionados acima, ressalvado acordo financeiro entre as partes formalizado em termo aditivo.`,
+  ...Object.fromEntries(SERVICES.map((item) => [`servico:${item.key}`, item.clause])),
+};
+
+// Chaves editáveis, com o nome que aparece na tela e as variáveis disponíveis em cada uma.
+const CHAVES_TEXTO = [
+  ...SERVICES.map((item) => ({ chave: `servico:${item.key}`, titulo: `Serviço: ${item.label}`, grupo: 'Serviços prestados', variaveis: '' })),
+  { chave: 'servicosParagrafo', titulo: 'Serviços: parágrafo único', grupo: 'Serviços prestados', variaveis: '' },
+  { chave: 'sistematica', titulo: 'Da sistemática de trabalho', grupo: 'Cláusulas', variaveis: '{{prazoDocumentos}}' },
+  { chave: 'honorarios', titulo: 'Dos honorários', grupo: 'Cláusulas', variaveis: '{{valor}} {{diasPagamento}} {{dataInicio}}' },
+  { chave: 'honorarioAnual', titulo: 'Honorário anual (só quando ativado nos dados do escritório)', grupo: 'Cláusulas', variaveis: '' },
+  { chave: 'reajustes', titulo: 'Dos reajustes', grupo: 'Cláusulas', variaveis: '' },
+  { chave: 'mora', titulo: 'Da mora', grupo: 'Cláusulas', variaveis: '' },
+  { chave: 'extracontabeis', titulo: 'Dos serviços extracontábeis', grupo: 'Cláusulas', variaveis: '' },
+  { chave: 'materiais', titulo: 'Dos materiais e taxas', grupo: 'Cláusulas', variaveis: '' },
+  { chave: 'responsabilidades', titulo: 'Das responsabilidades', grupo: 'Cláusulas', variaveis: '{{crcUfTexto}}' },
+  { chave: 'lgpd', titulo: 'Da proteção de dados (LGPD)', grupo: 'Cláusulas', variaveis: '' },
+  { chave: 'prazo', titulo: 'Do prazo e da rescisão', grupo: 'Cláusulas', variaveis: '{{dataInicio}} {{avisoPrevio}} {{avisoPrevioExtenso}}' },
+  { chave: 'foro', titulo: 'Do foro', grupo: 'Cláusulas', variaveis: '{{foro}} {{ufForo}}' },
+];
+const CHAVES_VALIDAS = new Set(Object.keys(TEXTOS_PADRAO));
+
+// Texto que vale para uma cláusula: o editado no contrato, ou o padrão.
+function textoDaClausula(chave, textos) {
+  const editado = textos && typeof textos[chave] === 'string' ? textos[chave].trim() : '';
+  return editado || TEXTOS_PADRAO[chave];
+}
+
+// Valores que entram nos {{ }}, já em HTML seguro (o valor vai em negrito, como antes).
+function valoresDoContrato({ contract, firm, settings }) {
+  const s = { ...defaultSettings(firm), ...(settings || {}) };
+  const valor = Number(contract.monthlyFee);
+  const aviso = Number(s.avisoPrevioDias) || 30;
+  return {
+    valor: `<b>${esc(money(valor))} (${esc(valorPorExtenso(valor))})</b>`,
+    dataInicio: esc(dateBr(contract.startDate)),
+    diasPagamento: esc(s.diasPagamento),
+    prazoDocumentos: esc(s.prazoDocumentos),
+    avisoPrevio: esc(String(aviso)),
+    avisoPrevioExtenso: esc(inteiroPorExtenso(aviso)),
+    foro: esc(s.foro || s.cidadeAssinatura),
+    ufForo: s.ufAssinatura ? ` - ${esc(s.ufAssinatura)}` : '',
+    crcUfTexto: s.crcUf ? ` do Estado de ${esc(s.crcUf)}` : '',
+  };
+}
+
+// Escapa o texto e troca cada {{variavel}} pelo valor já seguro.
+function montar(texto, valores) {
+  return esc(texto).replace(/\{\{(\w+)\}\}/g, (trecho, nome) => (Object.prototype.hasOwnProperty.call(valores, nome) ? valores[nome] : trecho));
+}
+const paragrafos = (texto, valores) => montar(texto, valores).split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${p}</p>`).join('');
+const emLinha = (texto, valores) => montar(texto, valores).split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).join(' ');
+
 function contractHtml({ contract, firm, settings }) {
   const s = { ...defaultSettings(firm), ...(settings || {}) };
   const c = contract.contratante || {};
+  const textos = contract.textos || {};
+  const valores = valoresDoContrato({ contract, firm, settings });
   const servicos = SERVICES.filter((item) => contract.services.includes(item.key));
   const firmEndereco = [firm.street && `${firm.street}${firm.number ? `, ${firm.number}` : ''}`, firm.neighborhood, firm.city && `${firm.city}${firm.state ? ` - ${firm.state}` : ''}`].filter(Boolean).join(', ');
   const contratanteEndereco = [c.logradouro && `${c.logradouro}${c.numero ? `, ${c.numero}` : ''}`, c.complemento, c.bairro, c.cidade && `${c.cidade}${c.uf ? ` - ${c.uf}` : ''}`, c.cep && `CEP ${c.cep}`].filter(Boolean).join(', ');
   const representante = c.representanteNome
     ? `, neste ato representada por ${esc(c.representanteNome)}${c.representanteQualificacao ? `, ${esc(c.representanteQualificacao)}` : ''}${c.representanteCpf ? `, inscrito(a) no CPF sob nº ${esc(c.representanteCpf)}` : ''}`
     : '';
-  const valor = Number(contract.monthlyFee);
   let clausula = 0;
   const ORD = ['PRIMEIRA', 'SEGUNDA', 'TERCEIRA', 'QUARTA', 'QUINTA', 'SEXTA', 'SÉTIMA', 'OITAVA', 'NONA', 'DÉCIMA', 'DÉCIMA PRIMEIRA', 'DÉCIMA SEGUNDA'];
   const titulo = (texto) => `<h2>CLÁUSULA ${ORD[clausula++]}: ${texto}</h2>`;
+  const corpo = (chave) => paragrafos(textoDaClausula(chave, textos), valores);
 
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>
     @page { size: A4; margin: 22mm 20mm; }
@@ -158,47 +244,39 @@ function contractHtml({ contract, firm, settings }) {
   <p><b>${esc(firm.name)}</b>, inscrita no CNPJ sob nº ${esc(firm.cnpj)}, com sede em ${esc(firmEndereco)}, neste ato representada por ${esc(s.representanteNome)}${s.representanteQualificacao ? `, ${esc(s.representanteQualificacao)}` : ''}${s.crc ? `, ${esc(s.crc)}` : ''}${s.representanteCpf ? `, inscrita no CPF sob nº ${esc(s.representanteCpf)}` : ''}, doravante denominada <b>CONTRATADA</b>, têm entre si justo e contratado o que se segue, mediante as cláusulas e condições seguintes:</p>
 
   ${titulo('DOS SERVIÇOS PRESTADOS PELA CONTRATADA')}
-  ${servicos.map((item, i) => `<p>${letra(i)}) ${esc(item.clause)}</p>`).join('')}
-  <p>Parágrafo único: não estão incluídos neste contrato serviços ou obrigações não relacionados acima, ressalvado acordo financeiro entre as partes formalizado em termo aditivo.</p>
+  ${servicos.map((item, i) => `<p>${letra(i)}) ${emLinha(textoDaClausula(`servico:${item.key}`, textos), valores)}</p>`).join('')}
+  ${corpo('servicosParagrafo')}
 
   ${titulo('DA SISTEMÁTICA DE TRABALHO')}
-  <p>1 - Os serviços serão executados nas dependências da CONTRATADA, cabendo à CONTRATANTE fornecer a documentação indispensável ao desempenho dos serviços, consistindo basicamente em: a) extratos de todas as contas correntes bancárias, inclusive aplicações, e documentos relativos aos lançamentos; b) notas fiscais de compra (entrada) e de venda (saída), com os arquivos XML, bem como a comunicação de eventual cancelamento; c) demais documentos relacionados à empresa.</p>
-  <p>2 - A documentação deverá ser enviada pela CONTRATANTE de forma completa e em boa ordem, impreterivelmente até o dia ${esc(s.prazoDocumentos)} de cada mês, por e-mail, WhatsApp ou pelo portal da CONTRATADA, a fim de que a escrituração seja efetuada em tempo hábil.</p>
-  <p>3 - Todas as guias de impostos serão entregues antes do seu vencimento, desde que a documentação tenha sido entregue no prazo do item anterior. Por motivo de segurança para ambas as partes, a CONTRATADA não efetua pagamentos de impostos e taxas de qualquer natureza para clientes.</p>
-  <p>Parágrafo único: a CONTRATADA não se responsabiliza por atrasos em informações e declarações, nem por suas consequências, como multas e encargos, decorrentes de documentos e arquivos não apresentados em tempo hábil.</p>
+  ${corpo('sistematica')}
 
   ${titulo('DOS HONORÁRIOS')}
-  <p>Pela prestação dos serviços objeto deste contrato, a CONTRATANTE pagará à CONTRATADA honorários mensais no valor de <b>${money(valor)} (${esc(valorPorExtenso(valor))})</b>, com vencimento nos dias ${esc(s.diasPagamento)} de cada mês, a partir de ${dateBr(contract.startDate)}.</p>
-  ${s.honorarioAnual ? '<p>Parágrafo único: ao final de cada exercício será cobrado um honorário adicional, no valor de uma mensalidade, referente às obrigações anuais executadas no período, com vencimento em dezembro. Em caso de rescisão, será cobrado proporcionalmente aos meses do exercício.</p>' : ''}
+  ${corpo('honorarios')}
+  ${s.honorarioAnual ? corpo('honorarioAnual') : ''}
 
   ${titulo('DOS REAJUSTES')}
-  <p>Os honorários serão reajustados anualmente, a contar do início deste contrato: a) pela variação do salário mínimo vigente; b) considerando a variação no volume de serviços; ou c) em comum acordo entre as partes.</p>
+  ${corpo('reajustes')}
 
   ${titulo('DA MORA')}
-  <p>Em caso de atraso no pagamento dos honorários, incidirão multa de 2% (dois por cento) sobre o valor devido e juros de mora de 1% (um por cento) ao mês, pro rata die, até a data do efetivo pagamento.</p>
-  <p>Parágrafo único: a falta de pagamento de qualquer parcela de honorários faculta à CONTRATADA suspender a execução dos serviços, eximindo-se de qualquer responsabilidade pelos danos resultantes do período de paralisação, ou considerar rescindido o presente contrato.</p>
+  ${corpo('mora')}
 
   ${titulo('DOS SERVIÇOS EXTRACONTÁBEIS')}
-  <p>Todos os serviços não incluídos neste contrato serão cobrados à parte, tais como: abertura, alteração e baixa de empresa, certidões negativas, recálculo de guias em atraso, parcelamentos, autenticação e registro de livros, cadastros e recadastramentos bancários e atendimento a fiscalizações.</p>
+  ${corpo('extracontabeis')}
 
   ${titulo('DOS MATERIAIS E TAXAS')}
-  <p>Custas, emolumentos, taxas exigidas por órgãos públicos, autenticações e reconhecimento de firmas necessários à execução dos serviços serão de responsabilidade da CONTRATANTE, mediante recibo discriminado acompanhado dos comprovantes de desembolso.</p>
+  ${corpo('materiais')}
 
   ${titulo('DAS RESPONSABILIDADES')}
-  <p>A CONTRATADA assume inteira responsabilidade pelos serviços técnicos realizados e pelas orientações escritas que prestar, estando os seus serviços baseados na documentação e nas informações apresentadas pela CONTRATANTE, não assumindo responsabilidade pelas consequências de informações, declarações ou documentação inidôneas ou incompletas, nem por omissão da CONTRATANTE ou pelo desrespeito às orientações prestadas.</p>
-  <p>a) A CONTRATADA responderá por multas somente quando comprovada a sua exclusiva culpa, não incluindo correção monetária e juros sobre recolhimentos em atraso.</p>
-  <p>b) Os documentos contábeis, em caso de transferência dos serviços a outro profissional, serão entregues após cumpridas as formalidades do Conselho Regional de Contabilidade${s.crcUf ? ` do Estado de ${esc(s.crcUf)}` : ''}.</p>
+  ${corpo('responsabilidades')}
 
   ${titulo('DA PROTEÇÃO DE DADOS (LGPD)')}
-  <p>Os dados pessoais e as informações obtidas ou utilizadas por qualquer das partes em decorrência deste contrato serão coletados, utilizados, armazenados e mantidos de acordo com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018), exclusivamente para a execução dos serviços contratados e o cumprimento de obrigações legais.</p>
+  ${corpo('lgpd')}
 
   ${titulo('DO PRAZO E DA RESCISÃO')}
-  <p>Este instrumento é feito por prazo indeterminado, iniciando-se em ${dateBr(contract.startDate)}, podendo ser rescindido a qualquer tempo, por qualquer das partes, mediante aviso prévio por escrito de no mínimo ${Number(s.avisoPrevioDias) || 30} (${esc(inteiroPorExtenso(Number(s.avisoPrevioDias) || 30))}) dias. A não observância deste prazo acarretará multa equivalente a 2 (dois) honorários mensais.</p>
-  <p>Parágrafo único: caso a CONTRATANTE não coloque os documentos à disposição da CONTRATADA, por qualquer motivo, as obrigações não serão suspensas, permanecendo a de apresentar os documentos e de pagar os honorários.</p>
+  ${corpo('prazo')}
 
   ${titulo('DO FORO')}
-  <p>As partes elegem o foro da Comarca de ${esc(s.foro || s.cidadeAssinatura)}${s.ufAssinatura ? ` - ${esc(s.ufAssinatura)}` : ''} para dirimir quaisquer dúvidas oriundas deste contrato, com renúncia a qualquer outro, por mais privilegiado que seja.</p>
-  <p>E, por estarem justas e contratadas, as partes assinam o presente instrumento em 2 (duas) vias de igual teor e forma, na presença das testemunhas abaixo.</p>
+  ${corpo('foro')}
 
   <div class="assinaturas">
     <p class="centro">${esc(s.cidadeAssinatura)}${s.ufAssinatura ? ` - ${esc(s.ufAssinatura)}` : ''}, ${dataPorExtenso(contract.startDate)}.</p>
@@ -210,4 +288,4 @@ function contractHtml({ contract, firm, settings }) {
   </body></html>`;
 }
 
-module.exports = { SERVICES, SERVICE_KEYS, contractHtml, defaultSettings, valorPorExtenso, inteiroPorExtenso };
+module.exports = { SERVICES, SERVICE_KEYS, contractHtml, defaultSettings, valorPorExtenso, inteiroPorExtenso, TEXTOS_PADRAO, CHAVES_TEXTO, CHAVES_VALIDAS };

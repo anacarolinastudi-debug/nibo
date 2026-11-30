@@ -11,6 +11,7 @@ router.put('/settings', requireRole('ADMIN'), ctrl.saveSettings);
 router.get('/prefill/:cnpj', ctrl.prefill);
 router.get('/', ctrl.list);
 router.post('/', ctrl.create);
+router.put('/:id', ctrl.update);
 router.patch('/:id/status', ctrl.updateStatus);
 router.delete('/:id', requireRole('ADMIN'), ctrl.remove);
 router.get('/:id/pdf', ctrl.pdf);

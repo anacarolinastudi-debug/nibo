@@ -2,7 +2,7 @@ const { z } = require('zod');
 const { chromium } = require('playwright');
 const prisma = require('../lib/prisma');
 const { lookupCnpj } = require('../services/cnpjLookup.service');
-const { SERVICES, SERVICE_KEYS, contractHtml, defaultSettings } = require('../services/contractDocument');
+const { SERVICES, SERVICE_KEYS, contractHtml, defaultSettings, TEXTOS_PADRAO, CHAVES_TEXTO, CHAVES_VALIDAS } = require('../services/contractDocument');
 
 const onlyDigits = (value) => String(value || '').replace(/\D/g, '');
 const formatCnpj = (value) => onlyDigits(value).replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
@@ -45,6 +45,26 @@ const contractSchema = z.object({
   contratante: contratanteSchema,
 });
 
+// Edição do contrato: dados (valor, serviços, início, contratante) e o texto das cláusulas.
+// Só guarda o que foi mudado em relação ao padrão; texto igual ao padrão ou vazio volta a ser o padrão.
+const updateSchema = z.object({
+  startDate: z.coerce.date(),
+  monthlyFee: z.coerce.number().positive('Informe o valor mensal.'),
+  services: z.array(z.string()).min(1, 'Selecione pelo menos um serviço.').refine((list) => list.every((key) => SERVICE_KEYS.has(key)), 'Serviço inválido.'),
+  contratante: contratanteSchema,
+  textos: z.record(z.string().max(8000, 'Texto de cláusula muito longo.')).optional(),
+});
+
+function textosParaGuardar(textos) {
+  const guardado = {};
+  for (const [chave, valor] of Object.entries(textos || {})) {
+    if (!CHAVES_VALIDAS.has(chave)) throw Object.assign(new Error(`Cláusula desconhecida: ${chave}`), { status: 400 });
+    const limpo = String(valor || '').trim();
+    if (limpo && limpo !== TEXTOS_PADRAO[chave]) guardado[chave] = limpo;
+  }
+  return Object.keys(guardado).length ? guardado : null;
+}
+
 async function loadFirm(req) {
   return prisma.accountingFirm.findUnique({ where: { id: req.user.accountingFirmId } });
 }
@@ -59,6 +79,7 @@ function serializeContract(contract) {
     startDate: contract.startDate,
     monthlyFee: Number(contract.monthlyFee),
     services: contract.services,
+    textos: contract.textos || null,
     status: contract.status,
     createdAt: contract.createdAt,
   };
@@ -67,7 +88,7 @@ function serializeContract(contract) {
 async function getSettings(req, res) {
   const firm = await loadFirm(req);
   const saved = firm.contractSettings || null;
-  res.json({ configured: Boolean(saved?.representanteNome), settings: { ...defaultSettings(firm), ...(saved || {}) }, services: SERVICES.map(({ key, label }) => ({ key, label })) });
+  res.json({ configured: Boolean(saved?.representanteNome), settings: { ...defaultSettings(firm), ...(saved || {}) }, services: SERVICES.map(({ key, label }) => ({ key, label })), padrao: TEXTOS_PADRAO, clausulas: CHAVES_TEXTO });
 }
 
 async function saveSettings(req, res) {
@@ -137,6 +158,23 @@ async function create(req, res) {
   res.status(201).json(serializeContract(contract));
 }
 
+async function update(req, res) {
+  const data = updateSchema.parse(req.body);
+  const existing = await prisma.contract.findFirst({ where: { id: req.params.id, ...firmWhere(req) } });
+  if (!existing) return res.status(404).json({ error: 'Contrato não encontrado.' });
+  const contract = await prisma.contract.update({
+    where: { id: existing.id },
+    data: {
+      startDate: data.startDate,
+      monthlyFee: data.monthlyFee,
+      services: data.services,
+      contratante: { ...data.contratante, cnpj: existing.cnpj },
+      textos: textosParaGuardar(data.textos),
+    },
+  });
+  res.json(serializeContract(contract));
+}
+
 async function updateStatus(req, res) {
   const status = z.enum(['ATIVO', 'ENCERRADO']).parse(req.body.status);
   const existing = await prisma.contract.findFirst({ where: { id: req.params.id, ...firmWhere(req) } });
@@ -172,4 +210,4 @@ async function pdf(req, res) {
   }
 }
 
-module.exports = { getSettings, saveSettings, prefill, list, create, updateStatus, remove, pdf };
+module.exports = { getSettings, saveSettings, prefill, list, create, update, updateStatus, remove, pdf };
