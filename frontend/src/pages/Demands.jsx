@@ -4,6 +4,8 @@ import {
   Archive,
   CalendarDays,
   Check,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   Clock3,
   FileText,
@@ -1251,7 +1253,65 @@ function ProcessTemplateEditor({ template, onClose, onSaved }) {
       { id: `s-${Date.now()}`, name: "Etapa 1", tasks: [] },
     ],
   });
-  const [taskStage, setTaskStage] = useState(null);
+  // Tarefa aberta no editor: { stageIndex, taskId } (taskId null = nova tarefa).
+  const [taskEdit, setTaskEdit] = useState(null);
+  // Troca as etapas e recalcula a duração do processo pelo maior prazo.
+  const withStages = (stages) =>
+    setForm((current) => ({
+      ...current,
+      stages,
+      durationDays: Math.max(
+        ...stages.flatMap((s) => s.tasks.map((t) => Number(t.dueOffset) || 0)),
+        1,
+      ),
+    }));
+  const saveTask = (stageIndex, taskId, title, days) => {
+    withStages(
+      form.stages.map((s, i) => {
+        if (i !== stageIndex) return s;
+        if (taskId) {
+          return {
+            ...s,
+            tasks: s.tasks.map((t) =>
+              t.id === taskId ? { ...t, title, dueOffset: Number(days) || 0 } : t,
+            ),
+          };
+        }
+        return {
+          ...s,
+          tasks: [
+            ...s.tasks,
+            { id: `t-${Date.now()}`, title, dueOffset: Number(days) || 0, done: false },
+          ],
+        };
+      }),
+    );
+    setTaskEdit(null);
+  };
+  const removeTask = (stageIndex, task) => {
+    if (!window.confirm(`Excluir a tarefa "${task.title}"?`)) return;
+    withStages(
+      form.stages.map((s, i) =>
+        i === stageIndex ? { ...s, tasks: s.tasks.filter((t) => t.id !== task.id) } : s,
+      ),
+    );
+  };
+  const removeStage = (stageIndex) => {
+    const stage = form.stages[stageIndex];
+    const count = stage.tasks.length;
+    const message = count
+      ? `Excluir a etapa "${stage.name}" e as ${count} tarefa(s) dela?`
+      : `Excluir a etapa "${stage.name}"?`;
+    if (!window.confirm(message)) return;
+    withStages(form.stages.filter((_, i) => i !== stageIndex));
+  };
+  const moveStage = (stageIndex, direction) => {
+    const target = stageIndex + direction;
+    if (target < 0 || target >= form.stages.length) return;
+    const stages = [...form.stages];
+    [stages[stageIndex], stages[target]] = [stages[target], stages[stageIndex]];
+    withStages(stages);
+  };
   const addStage = () =>
     setForm({
       ...form,
@@ -1264,33 +1324,6 @@ function ProcessTemplateEditor({ template, onClose, onSaved }) {
         },
       ],
     });
-  const addTask = (stageIndex, title, days) => {
-    const stages = form.stages.map((s, i) =>
-      i === stageIndex
-        ? {
-            ...s,
-            tasks: [
-              ...s.tasks,
-              {
-                id: `t-${Date.now()}`,
-                title,
-                dueOffset: Number(days) || 0,
-                done: false,
-              },
-            ],
-          }
-        : s,
-    );
-    setForm({
-      ...form,
-      stages,
-      durationDays: Math.max(
-        ...stages.flatMap((s) => s.tasks.map((t) => t.dueOffset)),
-        1,
-      ),
-    });
-    setTaskStage(null);
-  };
   async function save() {
     const payload = { ...form, durationDays: Number(form.durationDays) };
     template?.createdAt
@@ -1359,12 +1392,20 @@ function ProcessTemplateEditor({ template, onClose, onSaved }) {
           <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] items-start gap-3">
             {form.stages.map((stage, index) => (
               <section key={stage.id} className="rounded bg-[#f7f9fa] p-2">
-                <label className="flex items-start gap-2 rounded bg-[#e9edf0] px-3 py-2">
-                  <span className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#2693d2] text-xs font-semibold text-white">
+                <div className="rounded bg-[#e9edf0] px-3 py-2">
+                  <div className="flex items-center justify-between">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#2693d2] text-xs font-semibold text-white">
                     {index + 1}
                   </span>
+                  <div className="flex shrink-0 items-center text-[#68737a]">
+                    <button type="button" onClick={() => moveStage(index, -1)} disabled={index === 0} title="Mover etapa para antes" aria-label={`Mover etapa ${index + 1} para antes`} className="rounded p-1 hover:text-[#16829b] disabled:opacity-30"><ChevronLeft size={16} /></button>
+                    <button type="button" onClick={() => moveStage(index, 1)} disabled={index === form.stages.length - 1} title="Mover etapa para depois" aria-label={`Mover etapa ${index + 1} para depois`} className="rounded p-1 hover:text-[#16829b] disabled:opacity-30"><ChevronRight size={16} /></button>
+                    <button type="button" onClick={() => removeStage(index)} title="Excluir etapa" aria-label={`Excluir etapa ${index + 1}`} className="rounded p-1 hover:text-red-600"><Trash2 size={15} /></button>
+                  </div>
+                  </div>
                   <textarea
-                    rows={2}
+                    rows={Math.max(1, Math.ceil(stage.name.length / 30))}
+                    title="Clique para renomear a etapa"
                     aria-label={`Nome da etapa ${index + 1}`}
                     value={stage.name}
                     onChange={(e) =>
@@ -1375,19 +1416,25 @@ function ProcessTemplateEditor({ template, onClose, onSaved }) {
                         ),
                       })
                     }
-                    className="min-w-0 flex-1 resize-none bg-transparent py-1 text-sm font-semibold leading-snug outline-none"
+                    className="mt-1 w-full resize-none rounded bg-transparent px-1 py-1 text-sm font-semibold leading-snug outline-none hover:bg-white/60 focus:bg-white focus:ring-1 focus:ring-[#2693d2]"
                   />
-                </label>
+                </div>
                 {stage.tasks.map((task) => (
-                  <div key={task.id} className="mt-2 rounded border bg-white p-3">
-                    <p className="text-sm font-semibold leading-snug">{task.title}</p>
-                    <p className="mt-1 text-xs text-[#68737a]">
-                      Prazo: {task.dueOffset} dia{Number(task.dueOffset) === 1 ? "" : "s"} após o início
-                    </p>
+                  <div key={task.id} className="group mt-2 flex items-start gap-2 rounded border bg-white p-3">
+                    <button type="button" onClick={() => setTaskEdit({ stageIndex: index, taskId: task.id })} className="min-w-0 flex-1 text-left">
+                      <p className="text-sm font-semibold leading-snug">{task.title}</p>
+                      <p className="mt-1 text-xs text-[#68737a]">
+                        Prazo: {task.dueOffset} dia{Number(task.dueOffset) === 1 ? "" : "s"} após o início
+                      </p>
+                    </button>
+                    <div className="flex shrink-0 text-[#68737a]">
+                      <button type="button" onClick={() => setTaskEdit({ stageIndex: index, taskId: task.id })} title="Editar tarefa" aria-label={`Editar tarefa ${task.title}`} className="rounded p-1 hover:text-[#16829b]"><Pencil size={14} /></button>
+                      <button type="button" onClick={() => removeTask(index, task)} title="Excluir tarefa" aria-label={`Excluir tarefa ${task.title}`} className="rounded p-1 hover:text-red-600"><Trash2 size={14} /></button>
+                    </div>
                   </div>
                 ))}
                 <button
-                  onClick={() => setTaskStage(index)}
+                  onClick={() => setTaskEdit({ stageIndex: index, taskId: null })}
                   className="mt-2 w-full rounded border border-dashed border-[#2693d2] bg-white py-2 text-sm text-[#16829b]"
                 >
                   <Plus size={15} className="inline" /> Nova tarefa
@@ -1413,24 +1460,25 @@ function ProcessTemplateEditor({ template, onClose, onSaved }) {
           {template?.createdAt ? "Salvar alterações" : "Criar modelo"}
         </button>
       </footer>
-      {taskStage !== null && (
+      {taskEdit && (
         <ProcessTemplateTaskModal
-          onClose={() => setTaskStage(null)}
-          onSave={(title, days) => addTask(taskStage, title, days)}
+          task={form.stages[taskEdit.stageIndex]?.tasks.find((t) => t.id === taskEdit.taskId)}
+          onClose={() => setTaskEdit(null)}
+          onSave={(title, days) => saveTask(taskEdit.stageIndex, taskEdit.taskId, title, days)}
         />
       )}
     </div>
   );
 }
 
-function ProcessTemplateTaskModal({ onClose, onSave }) {
-  const [title, setTitle] = useState("");
-  const [days, setDays] = useState(1);
+function ProcessTemplateTaskModal({ task, onClose, onSave }) {
+  const [title, setTitle] = useState(task?.title || "");
+  const [days, setDays] = useState(task ? task.dueOffset : 1);
   return (
     <div className="fixed inset-0 z-[60] bg-black/40">
       <div className="absolute inset-y-0 right-0 w-[620px] bg-white p-6">
         <div className="flex justify-between">
-          <h2 className="text-2xl font-semibold">Nova tarefa</h2>
+          <h2 className="text-2xl font-semibold">{task ? "Editar tarefa" : "Nova tarefa"}</h2>
           <button onClick={onClose}>
             <X />
           </button>
