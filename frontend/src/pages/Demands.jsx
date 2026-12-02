@@ -699,6 +699,17 @@ export default function Demands() {
       ),
     [tasks, query, status],
   );
+  async function removeProcess(process) {
+    const done = (process.stages || []).flatMap((stage) => stage.tasks || []).filter((task) => task.done).length;
+    const warning = done ? `\n\n${done} tarefa(s) já foram concluídas neste processo e o histórico será perdido.` : "";
+    if (!window.confirm(`Excluir o processo "${process.name}" de ${process.client?.name || "cliente"}?${warning}\n\nEssa ação não pode ser desfeita.`)) return;
+    try {
+      await api.delete(`/demands/processes/${process.id}`);
+      await load();
+    } catch (error) {
+      window.alert(error.response?.data?.error || "Não foi possível excluir o processo.");
+    }
+  }
   async function setTaskStatus(task, next) {
     if (
       next === "DONE" &&
@@ -856,7 +867,7 @@ export default function Demands() {
               </button>
             </div>
             <div className="overflow-hidden rounded border">
-              <div className="grid grid-cols-7 bg-[#f2f2f2] px-4 py-3 text-sm">
+              <div className="grid grid-cols-[1.4fr_1.2fr_1.4fr_1fr_1fr_1fr_1fr_90px] gap-3 bg-[#f2f2f2] px-4 py-3 text-sm">
                 <span>Processo</span>
                 <span>Departamento</span>
                 <span>Cliente</span>
@@ -864,22 +875,23 @@ export default function Demands() {
                 <span>Data de início</span>
                 <span>Prazo</span>
                 <span>Responsável</span>
+                <span />
               </div>
               {processes.map((p) => (
                 <div
                   key={p.id}
-                  className="grid grid-cols-7 border-t px-4 py-4 text-sm"
+                  className="grid grid-cols-[1.4fr_1.2fr_1.4fr_1fr_1fr_1fr_1fr_90px] items-start gap-3 border-t px-4 py-4 text-sm"
                 >
-                  <span>
+                  <span className="flex flex-col items-start gap-1">
                     <button
                       onClick={() => setProcessDetail(p)}
-                      className="font-semibold text-[#16829b]"
+                      className="text-left font-semibold text-[#16829b]"
                     >
                       {p.name}
                     </button>
                     <button
                       onClick={() => setProcessDetail(p)}
-                      className="ml-3 text-xs text-[#68737a]"
+                      className="text-xs text-[#68737a]"
                     >
                       Detalhes ›
                     </button>
@@ -908,6 +920,23 @@ export default function Demands() {
                       : "-"}
                   </span>
                   <span>{p.responsible?.name || "-"}</span>
+                  <span className="flex justify-end gap-3 text-[#16829b]">
+                    <button
+                      onClick={() => setDrawer({ type: "process-edit", item: p })}
+                      title="Editar processo"
+                      aria-label={`Editar processo ${p.name} de ${p.client?.name || ""}`}
+                    >
+                      <Pencil size={16} />
+                    </button>
+                    <button
+                      onClick={() => removeProcess(p)}
+                      title="Excluir processo"
+                      aria-label={`Excluir processo ${p.name} de ${p.client?.name || ""}`}
+                      className="hover:text-red-600"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </span>
                 </div>
               ))}
               {!processes.length && (
@@ -971,6 +1000,18 @@ export default function Demands() {
           clients={clients}
           user={user}
           saveAsTemplate
+          onClose={() => setDrawer(null)}
+          onSaved={() => {
+            setDrawer(null);
+            load();
+          }}
+        />
+      )}
+      {drawer?.type === "process-edit" && (
+        <ProcessEditModal
+          process={drawer.item}
+          clients={clients}
+          users={users}
           onClose={() => setDrawer(null)}
           onSaved={() => {
             setDrawer(null);
@@ -1683,6 +1724,101 @@ function ProcessBoard({ process, onClose, onUpdated }) {
           </div>
         </div>
       </main>
+    </div>
+  );
+}
+
+function ProcessEditModal({ process, clients, users, onClose, onSaved }) {
+  const day = (value) => (value ? String(value).slice(0, 10) : "");
+  const [form, setForm] = useState({
+    name: process.name || "",
+    clientId: process.clientId || process.client?.id || "",
+    department: process.department || "",
+    responsibleId: process.responsibleId || process.responsible?.id || "",
+    startDate: day(process.startDate),
+    dueDate: day(process.dueDate),
+    complement: process.complement || "",
+  });
+  const [saving, setSaving] = useState(false);
+  // O cliente do processo pode estar arquivado: continua na lista para não sumir.
+  const clientOptions = clients.some((c) => c.id === form.clientId) || !process.client
+    ? clients
+    : [process.client, ...clients];
+  const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  async function save(e) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await api.put(`/demands/processes/${process.id}`, {
+        name: form.name.trim(),
+        clientId: form.clientId,
+        department: form.department || null,
+        responsibleId: form.responsibleId || null,
+        startDate: new Date(`${form.startDate}T12:00:00`).toISOString(),
+        dueDate: form.dueDate ? new Date(`${form.dueDate}T12:00:00`).toISOString() : null,
+        complement: form.complement || null,
+      });
+      onSaved();
+    } catch (error) {
+      window.alert(error.response?.data?.error || "Não foi possível salvar o processo.");
+      setSaving(false);
+    }
+  }
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4">
+      <form onSubmit={save} role="dialog" aria-modal="true" aria-labelledby="process-edit-title" className="w-full max-w-[820px] rounded bg-white p-6">
+        <div className="mb-5 flex justify-between">
+          <h2 id="process-edit-title" className="text-2xl font-semibold">Editar processo</h2>
+          <button type="button" onClick={onClose} aria-label="Fechar"><X /></button>
+        </div>
+        <div className="space-y-4">
+          <label className="block text-sm">
+            Nome do processo
+            <input required minLength={2} value={form.name} onChange={(e) => set("name", e.target.value)} className="mt-1 h-10 w-full rounded border px-3" />
+          </label>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <label className="block text-sm">
+              Cliente
+              <select required value={form.clientId} onChange={(e) => set("clientId", e.target.value)} className="mt-1 h-10 w-full rounded border bg-white px-3">
+                {clientOptions.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+            <label className="block text-sm">
+              Responsável
+              <select value={form.responsibleId} onChange={(e) => set("responsibleId", e.target.value)} className="mt-1 h-10 w-full rounded border bg-white px-3">
+                <option value="">Sem responsável</option>
+                {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <label className="text-sm">
+              Departamento
+              <select value={form.department} onChange={(e) => set("department", e.target.value)} className="mt-1 h-10 w-full rounded border bg-white px-2">
+                <option value="">Selecione</option>
+                {departments.map((d) => <option key={d}>{d}</option>)}
+              </select>
+            </label>
+            <label className="text-sm">
+              Início
+              <input required type="date" value={form.startDate} onChange={(e) => set("startDate", e.target.value)} className="mt-1 h-10 w-full rounded border px-2" />
+            </label>
+            <label className="text-sm">
+              Prazo
+              <input type="date" min={form.startDate} value={form.dueDate} onChange={(e) => set("dueDate", e.target.value)} className="mt-1 h-10 w-full rounded border px-2" />
+            </label>
+          </div>
+          <label className="block text-sm">
+            Complemento (opcional)
+            <input value={form.complement} onChange={(e) => set("complement", e.target.value)} placeholder="Nome do funcionário, protocolo..." className="mt-1 h-10 w-full rounded border px-3" />
+          </label>
+          <p className="text-xs text-[#68737a]">As etapas e tarefas deste processo são marcadas em "Detalhes".</p>
+        </div>
+        <div className="mt-6 flex justify-end gap-3">
+          <button type="button" onClick={onClose} className="px-4 text-[#16829b]">Cancelar</button>
+          <button disabled={saving} className="rounded bg-[#2693d2] px-5 py-2 text-white disabled:opacity-50">{saving ? "Salvando..." : "Salvar alterações"}</button>
+        </div>
+      </form>
     </div>
   );
 }

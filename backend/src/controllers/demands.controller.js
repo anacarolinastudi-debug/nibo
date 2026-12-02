@@ -173,15 +173,34 @@ async function removeTemplate(req, res) {
 async function listProcesses(req, res) {
   res.json(await prisma.taskProcess.findMany({ where: { accountingFirmId: req.user.accountingFirmId, client: { active: true } }, orderBy: { startDate: 'desc' }, include: { client: { select: { id: true, name: true } }, responsible: { select: { id: true, name: true } } } }));
 }
+// Cliente e responsável precisam ser do próprio escritório.
+async function checkProcessRefs(req, data) {
+  if (data.clientId) {
+    const client = await prisma.client.findFirst({ where: { id: data.clientId, accountingFirmId: req.user.accountingFirmId }, select: { id: true } });
+    if (!client) throw Object.assign(new Error('Cliente não encontrado.'), { status: 404 });
+  }
+  if (data.responsibleId) {
+    const user = await prisma.user.findFirst({ where: { id: data.responsibleId, accountingFirmId: req.user.accountingFirmId }, select: { id: true } });
+    if (!user) throw Object.assign(new Error('Responsável não encontrado.'), { status: 404 });
+  }
+}
 async function createProcess(req, res) {
   const data = processSchema.parse(req.body);
+  await checkProcessRefs(req, data);
   res.status(201).json(await prisma.taskProcess.create({ data: { ...data, responsibleId: data.responsibleId || req.user.id || req.user.sub, startDate: data.startDate ? new Date(data.startDate) : new Date(), dueDate: data.dueDate ? new Date(data.dueDate) : null, accountingFirmId: req.user.accountingFirmId }, include: { client: true, responsible: { select: { id: true, name: true } } } }));
 }
 async function updateProcess(req, res) {
   const data = processSchema.partial().parse(req.body);
   const existing = await prisma.taskProcess.findFirst({ where: { id: req.params.id, accountingFirmId: req.user.accountingFirmId } });
   if (!existing) return res.status(404).json({ error: 'Processo não encontrado.' });
-  res.json(await prisma.taskProcess.update({ where: { id: existing.id }, data: { ...data, startDate: data.startDate ? new Date(data.startDate) : undefined, dueDate: data.dueDate ? new Date(data.dueDate) : undefined }, include: { client: true, responsible: { select: { id: true, name: true } } } }));
+  await checkProcessRefs(req, data);
+  res.json(await prisma.taskProcess.update({ where: { id: existing.id }, data: { ...data, startDate: data.startDate ? new Date(data.startDate) : undefined, dueDate: data.dueDate === null ? null : data.dueDate ? new Date(data.dueDate) : undefined }, include: { client: true, responsible: { select: { id: true, name: true } } } }));
+}
+async function removeProcess(req, res) {
+  const existing = await prisma.taskProcess.findFirst({ where: { id: req.params.id, accountingFirmId: req.user.accountingFirmId } });
+  if (!existing) return res.status(404).json({ error: 'Processo não encontrado.' });
+  await prisma.taskProcess.delete({ where: { id: existing.id } });
+  res.status(204).send();
 }
 async function listProcessTemplates(req, res) {
   res.json(await prisma.processTemplate.findMany({ where: { accountingFirmId: req.user.accountingFirmId, active: true }, orderBy: { name: 'asc' } }));
@@ -206,4 +225,4 @@ async function transferResponsibilities(req, res) {
   res.json(result);
 }
 
-module.exports = { list, getById, create, update, updateStatus, addComment, remove, listTemplates, createTemplate, updateTemplate, removeTemplate, listProcesses, createProcess, updateProcess, listProcessTemplates, createProcessTemplate, updateProcessTemplate, transferResponsibilities };
+module.exports = { list, getById, create, update, updateStatus, addComment, remove, listTemplates, createTemplate, updateTemplate, removeTemplate, listProcesses, createProcess, updateProcess, removeProcess, listProcessTemplates, createProcessTemplate, updateProcessTemplate, transferResponsibilities };

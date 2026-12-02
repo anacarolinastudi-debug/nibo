@@ -17,6 +17,7 @@ router.delete('/templates/:id', staffOnly, ctrl.removeTemplate);
 router.get('/processes/list', staffOnly, ctrl.listProcesses);
 router.post('/processes', staffOnly, ctrl.createProcess);
 router.put('/processes/:id', staffOnly, ctrl.updateProcess);
+router.delete('/processes/:id', staffOnly, ctrl.removeProcess);
 router.get('/process-templates/list', staffOnly, ctrl.listProcessTemplates);
 router.post('/process-templates', staffOnly, ctrl.createProcessTemplate);
 router.put('/process-templates/:id', staffOnly, ctrl.updateProcessTemplate);
