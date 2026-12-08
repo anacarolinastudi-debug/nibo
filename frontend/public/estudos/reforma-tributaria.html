@@ -210,19 +210,20 @@ footer { margin-top: 32px; font-size: 13px; color: var(--muted); }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 /* ============ DADOS-INICIO (editado pela revisão diária) ============ */
-const ATUALIZADO_EM = "2026-12-04";
+const ATUALIZADO_EM = "2026-12-08";
 const UPDATES = [
+  { d: "2026-12-07", t: "NFS-e Nacional passou a ter novo modelo com as regras de IBS/CBS, com campos para locação de bens e condomínios. Até o fim de 2026 a nota sem IBS/CBS não é rejeitada, mas a falta já conta como descumprimento. A parte do Simples entra em operação plena em janeiro de 2027. Fonte: Receita Federal (07/12/2026)." },
+  { d: "2026-12-07", t: "NT 2026.011 cria 14 novos eventos da NF-e para IBS/CBS: 4 entram em produção em 18/01/2027 e 10 em 05/04/2027. A NT 2026.010 v1.10 permite que o preço impresso no DANFE (já com IBS/CBS) seja diferente do XML na transição. Fontes: portal NF-e (SVRS) e Contábeis (07/12/2026)." },
+  { d: "2026-12-04", t: "Saiu a NT 2025.002 versão 1.60 (NF-e/NFC-e), com mais exceções e tolerâncias. Entra em produção em 3 etapas: 14/12/2026, 22/03/2027 e 26/04/2027. Sistema não atualizado até 14/12 pode ter nota rejeitada. Fontes: portal NF-e (SVRS), Receita Federal e IOB." },
+  { d: "2026-12-04", t: "A Comissão de Assuntos Econômicos do Senado marcou para 08/12 a análise da alíquota de referência da CBS para 2027 (11,3% calculado pelo TCU). O resultado ainda não tinha sido publicado nesta revisão; o Senado tem até 15/12. Fonte: Agência Senado." },
+  { d: "2026-12-02", t: "Receita e Comitê Gestor regulamentaram o Programa Nacional de Conformidade para 2027: a entrada é automática e quem agir de boa-fé, diante de dúvida relevante e cumprindo as condições, não é multado nas obrigações acessórias. Fonte: Receita Federal (02/12/2026)." },
   { d: "2026-12-02", t: "Decreto 13.194 e Resolução CGIBS nº 23 (ambos de 02/12/2026) ajustam os regulamentos da CBS e do IBS: regras para substituir documento fiscal emitido com erro, ajustes no setor imobiliário e controle do crédito presumido sobre o estoque inicial (memória de cálculo). A Receita diz que não cria tributo. Fonte: notícia oficial da Receita Federal (gov.br/receitafederal, 02/12/2026)." },
+  { d: "2026-11-17", t: "O TCU calculou em 11,3% a alíquota de referência da CBS para 2027 e mandou ao Senado, que deve decidir até 15/12/2026. Se o Senado não decidir, vale o número do TCU. Hoje (17/11) o ministro da Fazenda foi à CAE explicar o cálculo; o governo diz que não vai adiar a reforma." },
   { d: "2026-11-16", t: "CGIBS aprovou ajustes ao regulamento do IBS (três artigos do setor financeiro) e prorrogou a DeRE (declaração de regimes específicos): a 2ª entrega passa para 15/12/2026 e a 3ª segue em 01/01/2027. NFGás e NFAg passam para 01/01/2027; NF-e ABI, BP-e e NF-e do Simples para 01/03/2027. Fonte: LegisWeb (13/11) e portal Senior (16/11); confira no site do CGIBS." },
   { d: "2026-11-13", t: "Ato Conjunto RFB/CGIBS nº 7/2026 (DOU de 13/11) atualiza o cronograma de emissão da NFS-e com IBS/CBS. As fontes divergem sobre a locação de bens móveis (1º/01/2027 ou escalonado até 1º/03/2027), então confira o texto no DOU antes de orientar cliente." },
+  { d: "2026-11-12", t: "Receita e Comitê Gestor adiaram de 16/11 para 14/12/2026 a entrada em produção das NTs 2026.005 (Simples), 2026.006 (vinculação de pagamento) e 2026.008 (valor líquido) da NF-e. A NT 2025.002 segue valendo." },
   { d: "2026-11-11", t: "Receita anunciou que vai propor lei complementar para adiar em um mês o pagamento definitivo da CBS. Ainda é proposta: precisa ser aprovada pelo Congresso até o fim de 2026." },
   { d: "2026-11-04", t: "Medida Provisória 1.399/2026 trata do Imposto Seletivo: o IS passa a incidir a partir de fevereiro de 2027 (o texto do Senado diz 2/02/2027; outra cópia diz 1º/02, então confirme no Diário Oficial)." },
-  { d: "2026-11-17", t: "O TCU calculou em 11,3% a alíquota de referência da CBS para 2027 e mandou ao Senado, que deve decidir até 15/12/2026. Se o Senado não decidir, vale o número do TCU. Hoje (17/11) o ministro da Fazenda foi à CAE explicar o cálculo; o governo diz que não vai adiar a reforma." },
-  { d: "2026-11-16", t: "Cronograma reorganizado pela ordem de vigência: NF-e, cClassTrib e NFS-e (já em vigor) vêm primeiro; Simples e a virada de 2027 logo em seguida." },
-  { d: "2026-11-16", t: "Portal da NF-e (SVRS) informa a NT 2025.002 na versão 1.53 como a versão em vigor do leiaute de IBS/CBS." },
-  { d: "2026-11-12", t: "Receita e Comitê Gestor adiaram de 16/11 para 14/12/2026 a entrada em produção das NTs 2026.005 (Simples), 2026.006 (vinculação de pagamento) e 2026.008 (valor líquido) da NF-e. A NT 2025.002 segue valendo." },
-  { d: "2026-11-11", t: "Receita anunciou que a NF-e/NFC-e no novo modelo para o Simples que vende mercadorias só será exigida a partir de 01/03/2027; em janeiro e fevereiro vale o procedimento atual. A CBS continua começando em 01/01/2027." },
-  { d: "2026-10-28", t: "Ministério da Fazenda atualizou a página de perguntas e respostas da reforma." },
 ];
 
 const YT = id => "https://www.youtube.com/watch?v=" + id;
@@ -243,6 +244,9 @@ const R = {
   nfsertc: { t: "TEXTO", l: "NFS-e: documentação da reforma", u: "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc", d: "Leiaute e regras de IBS/CBS na NFS-e" },
   nfseato: { t: "TEXTO", l: "NFS-e: cronograma (Ato Conjunto 7/2026)", u: "https://www.gov.br/nfse/pt-br/noticias/cgnfs-e-informa-ato-conjunto-rfb-cgibs-no-7-2026-atualiza-o-cronograma-de-obrigatoriedade-de-emissao-da-nfs-e-para-ibs-e-cbs", d: "Prazos de obrigatoriedade na NFS-e" },
   nfse009: { t: "TEXTO", l: "NFS-e: regras de preenchimento e NT 009", u: "https://www.gov.br/nfse/pt-br/noticias/nfs-e-nacional-confira-oas-rientacoes-sobre-leiaute-em-producao-regras-de-preenchimento-de-ibs-cbs-e-status-da-nota-tecnica-009", d: "Orientações do comitê gestor da NFS-e" },
+  nfsenovo:{ t: "NOTÍCIA", l: "NFS-e: novo modelo de dezembro/2026", u: "https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/dezembro/nota-fiscal-de-servico-nacional-ganha-novo-modelo-em-dezembro-com-regras-da-reforma-tributaria", d: "Receita Federal, 07/12/2026" },
+  nt160:   { t: "NOTÍCIA", l: "NF-e: NT 2025.002 versão 1.60", u: "https://noticias.iob.com.br/reforma-nf-e-nfc-e-leiaute/", d: "IOB, 07/12/2026: três etapas e o que muda" },
+  pnct:    { t: "NOTÍCIA", l: "Programa de conformidade 2027", u: "https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/dezembro/programa-de-conformidade-reconhece-boa-fe-do-contribuinte-na-transicao-da-reforma-tributaria", d: "Receita Federal, 02/12/2026: proteção à boa-fé" },
   senado:  { t: "TEXTO", l: "Senado Notícias: LC 227", u: "https://www12.senado.leg.br/noticias/materias/2026/01/14/reforma-tributaria-lei-cria-comite-gestor-do-ibs-e-define-regras-do-imposto", d: "Como funciona o Comitê Gestor" },
   comsefaz:{ t: "TEXTO", l: "Comsefaz: 2026 de adaptação", u: "https://comsefaz.org.br/novo/reforma-tributaria-comeca-em-2026-com-periodo-de-adaptacao-destaque-informativo-dos-novos-tributos-e-dispensa-de-penalidades/", d: "Secretários de Fazenda sobre o ano-teste" },
   rfbreg:  { t: "TEXTO", l: "Receita: aula de regimes", u: "https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/julho/curso-sobre-a-reforma-tributaria-do-consumo-aborda-regimes-diferenciados-e-especificos", d: "Resumo da aula de regimes diferenciados" },
@@ -307,13 +311,13 @@ const WEEKS = [
 
   { n: 2, start: "2026-11-23", title: "Nota fiscal de produtos: NF-e e NFC-e",
     vig: { s: "on", l: "Em vigor desde 03/08/2026" },
-    past: "NT 2025.002 e o novo leiaute do XML (2025)", cur: "Grupo IBS/CBS obrigatório no regime regular; NTs 2026.006 e 2026.008 entram em produção em 14/12/2026",
-    fiscal: "O que muda no XML, quais campos são novos e o que acontece se a nota sair sem eles. É a rotina que já está valendo.",
+    past: "NT 2025.002 e o novo leiaute do XML (2025)", cur: "Grupo IBS/CBS obrigatório no regime regular; NT 2025.002 v1.60 (1ª etapa) e NTs 2026.005, 2026.006 e 2026.008 em produção em 14/12/2026",
+    fiscal: "O que muda no XML, quais campos são novos e o que acontece se a nota sair sem eles. É a rotina que já está valendo. Antes de 14/12/2026, confirme se o emissor do cliente foi atualizado para não ter nota rejeitada.",
     days: [
       ["past", "Ler o resumo do que muda nas notas fiscais em 2026", [R.migalhas]],
       ["past", "Ler o guia dos novos campos da NF-e: grupos IBS, CBS e IS", [R.nfecampos]],
       ["cur", "Assistir à primeira metade da aula 5 (obrigações acessórias)", [R.a5]],
-      ["cur", "Terminar a aula 5 e ver os avisos da NT 2025.002 no portal", [R.a5, R.nfe, R.rfbmods]],
+      ["cur", "Terminar a aula 5 e ver os avisos da NT 2025.002 no portal", [R.a5, R.nfe, R.nt160, R.rfbmods]],
       ["bridge", "Abrir o XML de uma NF-e de cliente e achar o grupo IBS/CBS. Depois, provinha", []] ],
     quiz: [
       ["Qual nota técnica traz o leiaute de IBS, CBS e IS na NF-e e NFC-e?", ["NT 2019.001", "NT 2025.002", "NT 2023.004", "Não há nota técnica"], 1, "A NT 2025.002 define os grupos novos no XML da NF-e e da NFC-e."],
@@ -340,14 +344,14 @@ const WEEKS = [
       ["O que é a Calculadora de Tributos da Receita?", ["Um simulador sem valor oficial", "O motor oficial que calcula CBS, IBS e IS e gera os grupos do XML", "Um programa de folha", "Uma tabela de alíquotas do ICMS"], 1, "É o motor de cálculo oficial, com memória de cálculo e base legal."] ] },
 
   { n: 4, start: "2026-12-07", title: "Serviços: NFS-e Nacional com IBS/CBS",
-    vig: { s: "on", l: "Em vigor desde 01/10/2026 (cronograma do Ato Conjunto 7/2026)" },
-    past: "ISS hoje: LC 116 e recolhimento no município do prestador", cur: "NFS-e Nacional com IBS/CBS e regras de preenchimento",
-    fiscal: "Escritório que atende prestadores de serviço precisa dominar a NFS-e Nacional, que é o documento padrão para IBS/CBS em serviços.",
+    vig: { s: "on", l: "Em vigor desde 01/10/2026; novo modelo desde 07/12/2026 (cronograma do Ato Conjunto 7/2026)" },
+    past: "ISS hoje: LC 116 e recolhimento no município do prestador", cur: "Novo modelo da NFS-e Nacional (07/12/2026) com IBS/CBS e regras de preenchimento",
+    fiscal: "Escritório que atende prestadores de serviço precisa dominar a NFS-e Nacional, que é o documento padrão para IBS/CBS em serviços. Até o fim de 2026 a nota sem IBS/CBS não é rejeitada, mas a falta já conta como descumprimento: confira o emissor do cliente.",
     days: [
       ["past", "Ler na página da NFS-e Nacional como o padrão nacional funciona", [R.nfse]],
       ["past", "Rever na LC 214 o local da operação para serviços (destino)", [R.lc214]],
       ["cur", "Ler a documentação da reforma na NFS-e", [R.nfsertc]],
-      ["cur", "Ler o cronograma atualizado e as regras de preenchimento", [R.nfseato, R.nfse009]],
+      ["cur", "Ler o cronograma atualizado e as regras de preenchimento", [R.nfsenovo, R.nfseato, R.nfse009]],
       ["bridge", "Conferir uma NFS-e emitida por cliente e listar o que falta para IBS/CBS. Depois, provinha", []] ],
     quiz: [
       ["Hoje, em regra, o ISS é recolhido:", ["No município do tomador sempre", "No município do estabelecimento prestador", "Para o estado", "Para a União"], 1, "Pela LC 116, a regra geral é o local do estabelecimento prestador (com exceções)."],
@@ -378,12 +382,12 @@ const WEEKS = [
   { n: 6, start: "2027-01-04", title: "A virada de 2027: CBS cheia e fim de PIS/Cofins",
     vig: { s: "soon", l: "Começa em 01/01/2027" },
     past: "Regras de transição gravadas no ADCT em 2023", cur: "O que muda na nota e na apuração a partir de janeiro; alíquota de referência da CBS (TCU propôs 11,3%, Senado decide até 15/12/2026)",
-    fiscal: "Primeira semana do ano novo: confira se os clientes do Presumido e do Real já emitem com CBS cheia e se o PIS/Cofins saiu da apuração.",
+    fiscal: "Primeira semana do ano novo: confira se os clientes do Presumido e do Real já emitem com CBS cheia e se o PIS/Cofins saiu da apuração. Em 2027 vale o Programa Nacional de Conformidade, que protege quem age de boa-fé diante de dúvida relevante.",
     days: [
       ["past", "Ler os arts. 125 a 133 do ADCT (transição)", [R.ec132]],
       ["past", "Montar a tabela ano a ano de 2026 a 2033", [R.sijur]],
       ["cur", "Assistir ao episódio da série Diálogos sobre a transição", [R.g15]],
-      ["cur", "Estudar 2027: CBS cheia (alíquota de referência proposta de 11,3%), fim de PIS/Cofins, IPI zerado e Imposto Seletivo", [R.sijur, R.faz, R.sencbs]],
+      ["cur", "Estudar 2027: CBS cheia (alíquota de referência proposta de 11,3%), fim de PIS/Cofins, IPI zerado e Imposto Seletivo", [R.sijur, R.faz, R.sencbs, R.pnct]],
       ["bridge", "Conferir a primeira nota de 2027 de um cliente do Lucro Presumido. Depois, provinha", []] ],
     quiz: [
       ["Em que ano PIS e Cofins deixam de existir?", ["2026", "2027", "2029", "2033"], 1, "Em 2027 a CBS passa a ser cobrada de verdade e PIS/Cofins são extintos."],
