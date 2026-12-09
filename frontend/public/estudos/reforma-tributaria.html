@@ -210,8 +210,9 @@ footer { margin-top: 32px; font-size: 13px; color: var(--muted); }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 /* ============ DADOS-INICIO (editado pela revisão diária) ============ */
-const ATUALIZADO_EM = "2026-12-08";
+const ATUALIZADO_EM = "2026-12-09";
 const UPDATES = [
+  { d: "2026-12-08", t: "A Comissão de Assuntos Econômicos do Senado adiou para hoje (09/12, às 12h) a análise da alíquota de referência da CBS para 2027. O relator pediu mais tempo para conversar com a Fazenda sobre os 11,3% calculados pelo TCU e fala em reduzir para perto de 10%. Se o Senado não decidir no prazo, vale o número do TCU. Fonte: Agência Senado (08/12/2026)." },
   { d: "2026-12-07", t: "NFS-e Nacional passou a ter novo modelo com as regras de IBS/CBS, com campos para locação de bens e condomínios. Até o fim de 2026 a nota sem IBS/CBS não é rejeitada, mas a falta já conta como descumprimento. A parte do Simples entra em operação plena em janeiro de 2027. Fonte: Receita Federal (07/12/2026)." },
   { d: "2026-12-07", t: "NT 2026.011 cria 14 novos eventos da NF-e para IBS/CBS: 4 entram em produção em 18/01/2027 e 10 em 05/04/2027. A NT 2026.010 v1.10 permite que o preço impresso no DANFE (já com IBS/CBS) seja diferente do XML na transição. Fontes: portal NF-e (SVRS) e Contábeis (07/12/2026)." },
   { d: "2026-12-04", t: "Saiu a NT 2025.002 versão 1.60 (NF-e/NFC-e), com mais exceções e tolerâncias. Entra em produção em 3 etapas: 14/12/2026, 22/03/2027 e 26/04/2027. Sistema não atualizado até 14/12 pode ter nota rejeitada. Fontes: portal NF-e (SVRS), Receita Federal e IOB." },
@@ -223,11 +224,11 @@ const UPDATES = [
   { d: "2026-11-13", t: "Ato Conjunto RFB/CGIBS nº 7/2026 (DOU de 13/11) atualiza o cronograma de emissão da NFS-e com IBS/CBS. As fontes divergem sobre a locação de bens móveis (1º/01/2027 ou escalonado até 1º/03/2027), então confira o texto no DOU antes de orientar cliente." },
   { d: "2026-11-12", t: "Receita e Comitê Gestor adiaram de 16/11 para 14/12/2026 a entrada em produção das NTs 2026.005 (Simples), 2026.006 (vinculação de pagamento) e 2026.008 (valor líquido) da NF-e. A NT 2025.002 segue valendo." },
   { d: "2026-11-11", t: "Receita anunciou que vai propor lei complementar para adiar em um mês o pagamento definitivo da CBS. Ainda é proposta: precisa ser aprovada pelo Congresso até o fim de 2026." },
-  { d: "2026-11-04", t: "Medida Provisória 1.399/2026 trata do Imposto Seletivo: o IS passa a incidir a partir de fevereiro de 2027 (o texto do Senado diz 2/02/2027; outra cópia diz 1º/02, então confirme no Diário Oficial)." },
 ];
 
 const YT = id => "https://www.youtube.com/watch?v=" + id;
 const R = {
+  caeadia: { t: "NOTÍCIA", l: "CAE adia análise da CBS para 09/12", u: "https://www12.senado.leg.br/noticias/materias/2026/12/08/reforma-tributaria-cae-adia-analise-da-aliquota-da-cbs-para-quarta", d: "Agência Senado, 08/12/2026" },
   sencbs:  { t: "NOTÍCIA", l: "Senado recebe cálculo da CBS (11,3%)", u: "https://www12.senado.leg.br/noticias/materias/2026/11/10/senado-recebe-acordao-do-tcu-que-propoe-aliquota-de-11-3-para-a-cbs", d: "Agência Senado, 10/11/2026: TCU propõe 11,3%; Senado decide até 15/12" },
   ec132:   { t: "TEXTO", l: "EC 132/2023", u: "https://www.planalto.gov.br/ccivil_03/constituicao/emendas/emc/emc132.htm", d: "Texto da emenda no Planalto" },
   lc214:   { t: "TEXTO", l: "LC 214/2025", u: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm", d: "Lei geral do IBS, CBS e IS" },
@@ -387,7 +388,7 @@ const WEEKS = [
       ["past", "Ler os arts. 125 a 133 do ADCT (transição)", [R.ec132]],
       ["past", "Montar a tabela ano a ano de 2026 a 2033", [R.sijur]],
       ["cur", "Assistir ao episódio da série Diálogos sobre a transição", [R.g15]],
-      ["cur", "Estudar 2027: CBS cheia (alíquota de referência proposta de 11,3%), fim de PIS/Cofins, IPI zerado e Imposto Seletivo", [R.sijur, R.faz, R.sencbs, R.pnct]],
+      ["cur", "Estudar 2027: CBS cheia (alíquota de referência proposta de 11,3%), fim de PIS/Cofins, IPI zerado e Imposto Seletivo", [R.sijur, R.faz, R.sencbs, R.caeadia, R.pnct]],
       ["bridge", "Conferir a primeira nota de 2027 de um cliente do Lucro Presumido. Depois, provinha", []] ],
     quiz: [
       ["Em que ano PIS e Cofins deixam de existir?", ["2026", "2027", "2029", "2033"], 1, "Em 2027 a CBS passa a ser cobrada de verdade e PIS/Cofins são extintos."],
