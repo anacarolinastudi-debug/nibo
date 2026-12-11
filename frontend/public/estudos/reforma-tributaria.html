@@ -210,8 +210,9 @@ footer { margin-top: 32px; font-size: 13px; color: var(--muted); }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 /* ============ DADOS-INICIO (editado pela revisão diária) ============ */
-const ATUALIZADO_EM = "2026-12-10";
+const ATUALIZADO_EM = "2026-12-11";
 const UPDATES = [
+  { d: "2026-12-09", t: "Decidido: o Plenário do Senado aprovou 10,5% como alíquota de referência da CBS para 2027 (o TCU tinha calculado 11,3%). Com o desconto de 0,1 ponto do teste do IBS, a alíquota padrão de 2027 fica em 10,4%. É resolução do Senado: não passa pela Câmara nem por sanção e vale a partir de 01/01/2027. Fontes: Agência Senado (09/12/2026) e Contábeis (10/12/2026)." },
   { d: "2026-12-09", t: "A Comissão de Assuntos Econômicos do Senado aprovou 10,5% como alíquota de referência da CBS para 2027 (o TCU tinha calculado 11,3%). Com o desconto de 0,1 ponto do teste do IBS, a CBS de 2027 fica em torno de 10,4%. Ainda falta o Plenário do Senado; se não aprovar até 22/12, vale o número do TCU. Fonte: Agência Senado (09/12/2026)." },
   { d: "2026-12-07", t: "Ato Conjunto RFB/CGIBS nº 10 (DOU de 07/12) permite pagar IBS e CBS das compras internacionais por remessa (Regime de Tributação Simplificada) em até 21 dias: correio ou courier certificado OEA. Fontes: LegisWeb/DOU e Contadores.cnt.br (09/12/2026)." },
   { d: "2026-12-08", t: "A Comissão de Assuntos Econômicos do Senado adiou para hoje (09/12, às 12h) a análise da alíquota de referência da CBS para 2027. O relator pediu mais tempo para conversar com a Fazenda sobre os 11,3% calculados pelo TCU e fala em reduzir para perto de 10%. Se o Senado não decidir no prazo, vale o número do TCU. Fonte: Agência Senado (08/12/2026)." },
@@ -223,11 +224,11 @@ const UPDATES = [
   { d: "2026-12-02", t: "Decreto 13.194 e Resolução CGIBS nº 23 (ambos de 02/12/2026) ajustam os regulamentos da CBS e do IBS: regras para substituir documento fiscal emitido com erro, ajustes no setor imobiliário e controle do crédito presumido sobre o estoque inicial (memória de cálculo). A Receita diz que não cria tributo. Fonte: notícia oficial da Receita Federal (gov.br/receitafederal, 02/12/2026)." },
   { d: "2026-11-17", t: "O TCU calculou em 11,3% a alíquota de referência da CBS para 2027 e mandou ao Senado, que deve decidir até 15/12/2026. Se o Senado não decidir, vale o número do TCU. Hoje (17/11) o ministro da Fazenda foi à CAE explicar o cálculo; o governo diz que não vai adiar a reforma." },
   { d: "2026-11-16", t: "CGIBS aprovou ajustes ao regulamento do IBS (três artigos do setor financeiro) e prorrogou a DeRE (declaração de regimes específicos): a 2ª entrega passa para 15/12/2026 e a 3ª segue em 01/01/2027. NFGás e NFAg passam para 01/01/2027; NF-e ABI, BP-e e NF-e do Simples para 01/03/2027. Fonte: LegisWeb (13/11) e portal Senior (16/11); confira no site do CGIBS." },
-  { d: "2026-11-13", t: "Ato Conjunto RFB/CGIBS nº 7/2026 (DOU de 13/11) atualiza o cronograma de emissão da NFS-e com IBS/CBS. As fontes divergem sobre a locação de bens móveis (1º/01/2027 ou escalonado até 1º/03/2027), então confira o texto no DOU antes de orientar cliente." },
 ];
 
 const YT = id => "https://www.youtube.com/watch?v=" + id;
 const R = {
+  plencbs: { t: "NOTÍCIA", l: "Plenário aprova CBS de 10,5% para 2027", u: "https://www12.senado.leg.br/noticias/senado-agora/2026/12/09/aliquota-da-cbs-para-2027-aprovada", d: "Agência Senado, 09/12/2026: decisão final do Senado" },
   caeok:   { t: "NOTÍCIA", l: "CAE aprova CBS de 10,5% para 2027", u: "https://www12.senado.leg.br/noticias/materias/2026/12/09/comissao-do-senado-aprova-contribuicao-sobre-bens-e-servicos-de-10-5-para-2027", d: "Agência Senado, 09/12/2026: falta o Plenário; prazo até 22/12" },
   caeadia: { t: "NOTÍCIA", l: "CAE adia análise da CBS para 09/12", u: "https://www12.senado.leg.br/noticias/materias/2026/12/08/reforma-tributaria-cae-adia-analise-da-aliquota-da-cbs-para-quarta", d: "Agência Senado, 08/12/2026" },
   sencbs:  { t: "NOTÍCIA", l: "Senado recebe cálculo da CBS (11,3%)", u: "https://www12.senado.leg.br/noticias/materias/2026/11/10/senado-recebe-acordao-do-tcu-que-propoe-aliquota-de-11-3-para-a-cbs", d: "Agência Senado, 10/11/2026: TCU propõe 11,3%; Senado decide até 15/12" },
@@ -383,13 +384,13 @@ const WEEKS = [
 
   { n: 6, start: "2027-01-04", title: "A virada de 2027: CBS cheia e fim de PIS/Cofins",
     vig: { s: "soon", l: "Começa em 01/01/2027" },
-    past: "Regras de transição gravadas no ADCT em 2023", cur: "O que muda na nota e na apuração a partir de janeiro; alíquota de referência da CBS (TCU propôs 11,3%; a CAE aprovou 10,5% em 09/12/2026 e falta o Plenário, até 22/12)",
+    past: "Regras de transição gravadas no ADCT em 2023", cur: "O que muda na nota e na apuração a partir de janeiro; alíquota de referência da CBS de 10,5% aprovada pelo Plenário do Senado em 09/12/2026 (o TCU propôs 11,3%); alíquota padrão de 10,4% em 2027",
     fiscal: "Primeira semana do ano novo: confira se os clientes do Presumido e do Real já emitem com CBS cheia e se o PIS/Cofins saiu da apuração. Em 2027 vale o Programa Nacional de Conformidade, que protege quem age de boa-fé diante de dúvida relevante.",
     days: [
       ["past", "Ler os arts. 125 a 133 do ADCT (transição)", [R.ec132]],
       ["past", "Montar a tabela ano a ano de 2026 a 2033", [R.sijur]],
       ["cur", "Assistir ao episódio da série Diálogos sobre a transição", [R.g15]],
-      ["cur", "Estudar 2027: CBS cheia (referência de 10,5% aprovada na CAE, contra 11,3% do TCU; confirmar o número final do Plenário), fim de PIS/Cofins, IPI zerado e Imposto Seletivo", [R.sijur, R.faz, R.sencbs, R.caeok, R.pnct]],
+      ["cur", "Estudar 2027: CBS cheia (referência de 10,5% aprovada pelo Senado, contra 11,3% do TCU; padrão de 10,4% com o desconto do teste do IBS), fim de PIS/Cofins, IPI zerado e Imposto Seletivo", [R.sijur, R.faz, R.sencbs, R.plencbs, R.pnct]],
       ["bridge", "Conferir a primeira nota de 2027 de um cliente do Lucro Presumido. Depois, provinha", []] ],
     quiz: [
       ["Em que ano PIS e Cofins deixam de existir?", ["2026", "2027", "2029", "2033"], 1, "Em 2027 a CBS passa a ser cobrada de verdade e PIS/Cofins são extintos."],
