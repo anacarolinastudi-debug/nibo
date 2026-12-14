@@ -6,6 +6,9 @@
 // Só o e-CNPJ do próprio contribuinte é aceito. Limite: últimos 100 dias e um número
 // de consultas por minuto por IP (excesso = 656, consumo indevido).
 const https = require('node:https');
+const tls = require('node:tls');
+const fs = require('node:fs');
+const path = require('node:path');
 const { XMLParser } = require('fast-xml-parser');
 const prisma = require('../lib/prisma');
 const certCrypto = require('../utils/certCrypto');
@@ -25,6 +28,12 @@ const SERVICOS = {
   listagem: { nome: 'NFCeListagemChaves', operacao: 'nfceListagemChaves' },
   download: { nome: 'NFCeDownloadXML', operacao: 'nfceDownloadXML' },
 };
+
+// O certificado TLS da SEFAZ-SP é da ICP-Brasil (AC SOLUTI SSL EV G4 → Autoridade
+// Certificadora Raiz Brasileira v10), que não vem na lista padrão do Node. A raiz
+// oficial (ITI, SHA-256 6E:0B:FF:06:...:89:F6) é somada às raízes padrão só aqui.
+const ICP_BRASIL_V10 = fs.readFileSync(path.join(__dirname, '..', 'certs', 'icp-brasil-raiz-v10.pem'), 'utf8');
+const TRUSTED_CA = [...tls.rootCertificates, ICP_BRASIL_V10];
 
 const parser = new XMLParser({ ignoreAttributes: false, removeNSPrefix: true, parseTagValue: false, trimValues: true });
 const onlyDigits = (value) => String(value || '').replace(/\D/g, '');
@@ -55,6 +64,7 @@ function httpsOnce(url, { method = 'GET', body, headers = {}, pfx, passphrase, t
       method,
       pfx,
       passphrase,
+      ca: TRUSTED_CA,
       ...(tls12 ? { maxVersion: 'TLSv1.2' } : {}),
       timeout: 60000,
       headers: { ...headers, ...(payload ? { 'Content-Length': payload.length } : {}) },
@@ -72,9 +82,9 @@ function httpsOnce(url, { method = 'GET', body, headers = {}, pfx, passphrase, t
   });
 }
 
-// Conexão cortada (ECONNRESET): tenta de novo em TLS 1.2. Se continuar, testa a
-// conexão sem certificado para dizer se o bloqueio é do endereço do servidor.
-let preferTls12 = false;
+// A SEFAZ-SP corta conexões em TLS 1.3 (ECONNRESET): usa TLS 1.2. Se mesmo assim
+// cortar, testa a conexão sem certificado para dizer se o bloqueio é do endereço do servidor.
+let preferTls12 = true;
 async function httpsRequest(url, options) {
   try {
     return await httpsOnce(url, { ...options, tls12: preferTls12 });
