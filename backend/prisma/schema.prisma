@@ -43,6 +43,15 @@ model AccountingFirm {
   certificateValidUntil          DateTime?
   certificateUploadedAt          DateTime?
 
+  // NF-e emitidas pelos clientes que informam o CNPJ do escritório no autXML,
+  // baixadas pela Distribuição de DF-e com o certificado do escritório.
+  officeNfeLastNsu        BigInt    @default(0)
+  officeNfeLastSyncAt     DateTime?
+  officeNfeLastSyncStatus String?
+  officeNfeLastSyncError  String?
+  officeNfeLastSyncCount  Int?
+  officeNfeNextAllowedAt  DateTime?
+
   // Conferência automática: pasta do Drive com documentos a conferir e pasta raiz dos clientes.
   driveConferenceFolderId String?
   driveClientsFolderId    String?
@@ -1294,6 +1303,7 @@ model NfeDocument {
   chaveAcesso      String
   tipo             String    // NFE (XML completo), RESUMO ou EVENTO
   papel            String    // RECEBIDA, EMITIDA ou TERCEIRO
+  origem           String    @default("EMPRESA") // EMPRESA (certificado do cliente) ou ESCRITORIO (autXML)
   numero           String?
   serie            String?
   dataEmissao      DateTime?
@@ -1310,7 +1320,7 @@ model NfeDocument {
   xmlRef           String
   createdAt        DateTime  @default(now())
 
-  @@unique([clientId, nsu])
+  @@unique([clientId, origem, nsu])
   @@index([accountingFirmId])
   @@index([clientId, dataEmissao])
   @@index([chaveAcesso])

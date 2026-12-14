@@ -6,7 +6,7 @@ import FirmHeader from '../components/FirmHeader';
 import NiboRail from '../components/NiboRail';
 import ContentMenuLink from '../components/ContentMenuLink';
 import {
-  downloadNfeXml, downloadNfeZip, downloadNfseXml, downloadNfseZip, listNfeDocuments, syncNfe, listNfseClients, listNfseDocuments, removeClientCertificate, syncNfse, uploadClientCertificate,
+  getOfficeNfe, syncOfficeNfe, downloadNfeXml, downloadNfeZip, downloadNfseXml, downloadNfseZip, listNfeDocuments, syncNfe, listNfseClients, listNfseDocuments, removeClientCertificate, syncNfse, uploadClientCertificate,
 } from '../api/nfse';
 
 const TZ = 'America/Cuiaba';
@@ -43,11 +43,25 @@ function NfseHub() {
   const [selected, setSelected] = useState(null);
   const [nfeFor, setNfeFor] = useState(null);
   const [notice, setNotice] = useState('');
+  const [office, setOffice] = useState(null);
 
-  const load = useCallback(() => listNfseClients().then(setClients).finally(() => setLoading(false)), []);
+  const load = useCallback(() => Promise.all([
+    listNfseClients().then(setClients),
+    getOfficeNfe().then(setOffice).catch(() => setOffice(null)),
+  ]).finally(() => setLoading(false)), []);
   useEffect(() => { load(); }, [load]);
 
-  const busy = clients.some((client) => client.config?.lastSyncStatus === 'EM_ANDAMENTO' || client.config?.nfe?.lastSyncStatus === 'EM_ANDAMENTO');
+  const busy = office?.lastSyncStatus === 'EM_ANDAMENTO' || clients.some((client) => client.config?.lastSyncStatus === 'EM_ANDAMENTO' || client.config?.nfe?.lastSyncStatus === 'EM_ANDAMENTO');
+
+  async function handleOfficeSync() {
+    setNotice('');
+    try {
+      await syncOfficeNfe();
+      setOffice((current) => ({ ...current, lastSyncStatus: 'EM_ANDAMENTO', lastSyncError: null }));
+    } catch (error) {
+      setNotice(errorText(error, 'Não foi possível iniciar a busca de NF-e emitidas.'));
+    }
+  }
   useEffect(() => {
     if (!busy) return undefined;
     const timer = setInterval(load, 5000);
@@ -109,6 +123,8 @@ function NfseHub() {
 
         {notice && <p role="alert" className="mb-4 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{notice}</p>}
 
+        {office && <OfficeNfeCard office={office} onSync={handleOfficeSync} />}
+
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <label className="relative block w-full max-w-sm">
             <span className="sr-only">Buscar cliente</span>
@@ -127,7 +143,7 @@ function NfseHub() {
                   <th className="px-4 py-3">Certificado</th>
                   <th className="px-4 py-3">Última busca</th>
                   <th className="px-4 py-3">XMLs NFS-e</th>
-                  <th className="px-4 py-3">NF-e recebidas</th>
+                  <th className="px-4 py-3">NF-e (recebidas e emitidas)</th>
                   <th className="px-4 py-3"><span className="sr-only">Ações</span></th>
                 </tr>
               </thead>
@@ -331,10 +347,42 @@ function DocumentsDialog({ client, onClose }) {
   </Dialog>;
 }
 
+function OfficeNfeCard({ office, onSync }) {
+  const running = office.lastSyncStatus === 'EM_ANDAMENTO';
+  const blocked = office.nextAllowedAt && new Date(office.nextAllowedAt) > new Date();
+  const missing = !office.certificate ? 'Cadastre o certificado digital (e-CNPJ) do escritório em Configurações > Escritório.'
+    : office.certificate.expired ? 'O certificado do escritório está vencido. Envie o novo em Configurações > Escritório.'
+      : !office.state ? 'Preencha o estado (UF) do escritório em Configurações > Escritório.' : '';
+  return <section aria-labelledby="office-nfe-title" className="mb-5 rounded border border-[#dfe5e8] bg-[#f8fbfd] p-4 text-sm">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="max-w-3xl">
+        <h2 id="office-nfe-title" className="text-base font-semibold">NF-e emitidas pelos clientes</h2>
+        <p className="mt-1 text-[#68737a]">
+          Peça a cada cliente para incluir o CNPJ do escritório <b className="select-all text-[#3f4548]">{office.cnpj}</b> no campo
+          {' '}<b>autXML</b> ("autorizados a baixar o XML") do emissor de NF-e. As notas emitidas depois disso chegam aqui com o certificado do escritório
+          e aparecem em "Ver NF-e" de cada cliente, na aba Emitidas. Roda sozinho todo dia às 5h.
+        </p>
+        <p className="mt-2 text-xs text-[#78838a]">
+          {office.lastSyncAt ? <>Última busca: {dateTimeBr(office.lastSyncAt)}{office.lastSyncStatus && <span className={`ml-2 rounded px-2 py-0.5 font-semibold ${STATUS_CLASS[office.lastSyncStatus] || ''}`}>{STATUS_LABEL[office.lastSyncStatus] || office.lastSyncStatus}</span>}</> : 'Ainda não buscado.'}
+          {' · '}{office.emitidas} NF-e emitida(s) recebida(s) por este caminho
+        </p>
+        {office.lastSyncError && <p className={`mt-1 text-xs ${office.lastSyncStatus === 'ERRO' ? 'text-red-600' : 'text-[#78838a]'}`}>{office.lastSyncError}</p>}
+        {missing && <p className="mt-2 flex items-start gap-2 text-xs text-amber-800"><TriangleAlert size={14} className="mt-0.5 shrink-0" aria-hidden="true" />{missing}</p>}
+      </div>
+      <button type="button" onClick={onSync} disabled={Boolean(missing) || running || blocked} title={blocked ? `A SEFAZ libera nova consulta às ${new Date(office.nextAllowedAt).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })} (Brasília)` : undefined} className="rounded bg-[#2693d2] px-4 py-2 text-white disabled:opacity-50">
+        {running ? 'Buscando…' : 'Buscar NF-e emitidas'}
+      </button>
+    </div>
+  </section>;
+}
+
 const CIENCIA_LABEL = { PENDENTE: 'aguardando Ciência', ENVIADA: 'Ciência registrada, XML completo na próxima busca', ERRO: 'Ciência recusada' };
+
+const NFE_ABAS = [['RECEBIDA', 'Recebidas'], ['EMITIDA', 'Emitidas'], ['', 'Todas']];
 
 function NfeDialog({ client, onClose }) {
   const [mes, setMes] = useState(previousMonth());
+  const [papel, setPapel] = useState('RECEBIDA');
   const [docs, setDocs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -342,11 +390,11 @@ function NfeDialog({ client, onClose }) {
   useEffect(() => {
     setLoading(true);
     setError('');
-    listNfeDocuments(client.id, { mes })
+    listNfeDocuments(client.id, { mes, ...(papel ? { papel } : {}) })
       .then(setDocs)
       .catch((err) => setError(errorText(err, 'Não foi possível carregar as NF-e.')))
       .finally(() => setLoading(false));
-  }, [client.id, mes]);
+  }, [client.id, mes, papel]);
 
   // Quando a nota completa já chegou, o resumo da mesma chave não precisa aparecer.
   const completas = new Set(docs.filter((doc) => doc.tipo === 'NFE').map((doc) => doc.chaveAcesso));
@@ -357,13 +405,16 @@ function NfeDialog({ client, onClose }) {
 
   async function zip() {
     setError('');
-    try { await downloadNfeZip(client.id, { mes }, client.name); } catch (err) {
+    try { await downloadNfeZip(client.id, { mes, ...(papel ? { papel } : {}) }, client.name); } catch (err) {
       setError(err.response?.status === 404 ? 'Nenhuma NF-e completa nesse mês (resumos não entram no ZIP).' : 'Não foi possível gerar o ZIP.');
     }
   }
 
-  return <Dialog title={`NF-e recebidas de ${client.name}`} onClose={onClose} wide>
+  return <Dialog title={`NF-e de ${client.name}`} onClose={onClose} wide>
     <div className="p-5 text-sm">
+      <div role="tablist" aria-label="Tipo de NF-e" className="mb-4 inline-flex rounded border border-[#d8dfe3] p-1">
+        {NFE_ABAS.map(([value, label]) => <button key={label} type="button" role="tab" aria-selected={papel === value} onClick={() => setPapel(value)} className={`rounded px-4 py-1.5 ${papel === value ? 'bg-[#e5f6fb] font-semibold text-[#16829b]' : 'text-[#68737a]'}`}>{label}</button>)}
+      </div>
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <label><span className="mb-1 block text-xs font-medium">Mês de emissão</span><input type="month" value={mes} onChange={(event) => setMes(event.target.value)} className="rounded border border-[#d8dfe3] px-3 py-2" /></label>
         <button type="button" onClick={zip} disabled={!notas.length} className="inline-flex items-center gap-2 rounded bg-[#2693d2] px-4 py-2 text-white disabled:opacity-50"><FileArchive size={16} aria-hidden="true" /> Baixar ZIP do mês</button>
@@ -376,7 +427,7 @@ function NfeDialog({ client, onClose }) {
       <div className="max-h-[60vh] overflow-auto rounded border border-[#dfe5e8]">
         <table className="w-full min-w-[760px] text-left">
           <thead className="sticky top-0 bg-[#f3f3f3]">
-            <tr><th className="px-3 py-2">Nº</th><th className="px-3 py-2">Emissão</th><th className="px-3 py-2">Fornecedor</th><th className="px-3 py-2">Situação</th><th className="px-3 py-2 text-right">Valor</th><th className="px-3 py-2"><span className="sr-only">XML</span></th></tr>
+            <tr><th className="px-3 py-2">Nº</th><th className="px-3 py-2">Emissão</th><th className="px-3 py-2">{papel === 'EMITIDA' ? 'Cliente (destinatário)' : papel === 'RECEBIDA' ? 'Fornecedor' : 'Fornecedor / destinatário'}</th><th className="px-3 py-2">Situação</th><th className="px-3 py-2 text-right">Valor</th><th className="px-3 py-2"><span className="sr-only">XML</span></th></tr>
           </thead>
           <tbody>
             {loading && <tr><td colSpan={6} className="px-3 py-6 text-center text-[#78838a]">Carregando…</td></tr>}
@@ -384,7 +435,7 @@ function NfeDialog({ client, onClose }) {
             {!loading && visiveis.map((doc) => <tr key={doc.id} className={`border-t border-[#dfe5e8] ${doc.cancelada ? 'text-[#9aa5ad] line-through' : ''}`}>
               <td className="px-3 py-2">{doc.numero || '-'}</td>
               <td className="px-3 py-2">{dateBr(doc.dataEmissao)}</td>
-              <td className="px-3 py-2">{doc.tipo === 'EVENTO' ? <span className="text-xs">{doc.chaveAcesso}</span> : <>{doc.emitenteNome || '-'}<span className="block text-xs text-[#78838a]">{doc.emitenteDoc || ''}</span></>}</td>
+              <td className="px-3 py-2">{doc.tipo === 'EVENTO' ? <span className="text-xs">{doc.chaveAcesso}</span> : doc.papel === 'EMITIDA' ? <>{doc.destinatarioNome || '-'}<span className="block text-xs text-[#78838a]">{doc.destinatarioDoc || ''} · emitida</span></> : <>{doc.emitenteNome || '-'}<span className="block text-xs text-[#78838a]">{doc.emitenteDoc || ''}</span></>}</td>
               <td className="px-3 py-2 text-xs">
                 {doc.tipo === 'EVENTO' ? doc.eventoDescricao : doc.tipo === 'NFE' ? 'XML completo' : (CIENCIA_LABEL[doc.ciencia] || 'Resumo')}
                 {doc.ciencia === 'ERRO' && doc.cienciaErro && <span className="block text-red-600">{doc.cienciaErro}</span>}
@@ -396,7 +447,7 @@ function NfeDialog({ client, onClose }) {
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-[#78838a]">A SEFAZ entrega primeiro um resumo. O sistema registra a Ciência da Operação (não é confirmação da compra) e o XML completo chega na busca seguinte. Notas emitidas pela própria empresa não vêm por aqui.</p>
+      <p className="mt-3 text-xs text-[#78838a]">A SEFAZ entrega primeiro um resumo. O sistema registra a Ciência da Operação (não é confirmação da compra) e o XML completo chega na busca seguinte. As emitidas pela empresa só chegam se ela incluir o CNPJ do escritório no autXML das notas.</p>
     </div>
   </Dialog>;
 }

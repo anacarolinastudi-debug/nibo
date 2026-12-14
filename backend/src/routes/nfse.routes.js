@@ -20,6 +20,8 @@ router.get('/documents/:id/xml', ctrl.downloadXml);
 
 // NF-e (modelo 55) recebidas pela distribuição de DF-e da SEFAZ
 router.post('/clients/:clientId/nfe/sync', ctrl.syncNfeNow);
+router.get('/office/nfe', ctrl.getOfficeNfe);
+router.post('/office/nfe/sync', ctrl.syncOfficeNfe);
 router.get('/clients/:clientId/nfe/documents', ctrl.listNfe);
 router.get('/clients/:clientId/nfe/zip', ctrl.downloadNfeZip);
 router.get('/nfe/documents/:id/xml', ctrl.downloadNfeXml);

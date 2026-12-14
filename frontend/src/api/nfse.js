@@ -48,6 +48,14 @@ export async function downloadNfseZip(clientId, params, clientName = '') {
   saveBlob(response, `NFSe_${safeName ? `${safeName}_` : ''}${month}${year}.zip`);
 }
 
+export function getOfficeNfe() {
+  return api.get('/nfse/office/nfe').then((res) => res.data);
+}
+
+export function syncOfficeNfe() {
+  return api.post('/nfse/office/nfe/sync').then((res) => res.data);
+}
+
 export function syncNfe(clientId) {
   return api.post(`/nfse/clients/${clientId}/nfe/sync`).then((res) => res.data);
 }

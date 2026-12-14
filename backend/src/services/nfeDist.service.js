@@ -273,9 +273,14 @@ const CIENCIA_OK = new Set(['135', '136', '573']);
 
 const running = new Set();
 
-async function saveDoc({ client, doc, info }) {
-  const exists = await prisma.nfeDocument.findUnique({ where: { clientId_nsu: { clientId: client.id, nsu: doc.nsu } } });
+async function saveDoc({ client, doc, info, origem = 'EMPRESA' }) {
+  const exists = await prisma.nfeDocument.findUnique({ where: { clientId_origem_nsu: { clientId: client.id, origem, nsu: doc.nsu } } });
   if (exists) return false;
+  // A mesma nota pode chegar pelos dois caminhos (certificado do cliente e autXML do escritório).
+  if (info.tipo === 'NFE' && info.chave) {
+    const same = await prisma.nfeDocument.findFirst({ where: { clientId: client.id, chaveAcesso: info.chave, tipo: 'NFE' }, select: { id: true } });
+    if (same) return false;
+  }
   const xmlRef = await fileStorage.saveFile({
     buffer: Buffer.from(doc.xml, 'utf8'),
     originalName: `${info.chave || doc.nsu}.xml`,
@@ -286,6 +291,7 @@ async function saveDoc({ client, doc, info }) {
     data: {
       accountingFirmId: client.accountingFirmId,
       clientId: client.id,
+      origem,
       nsu: doc.nsu,
       chaveAcesso: info.chave || '',
       tipo: info.tipo === 'OUTRO' ? doc.schema.split('_')[0].toUpperCase() || 'OUTRO' : info.tipo,
@@ -465,8 +471,152 @@ async function syncClient(clientId, { post = postSoap, pause = PAUSA_MS, force =
   }
 }
 
+// ---------- NF-e emitidas pelos clientes (autXML com o CNPJ do escritório) ----------
+//
+// Quem é informado no grupo autXML de uma NF-e recebe o XML completo pela mesma
+// Distribuição de DF-e, sem manifestação. Consultando com o certificado do
+// escritório, chegam as notas de todos os clientes que incluíram o CNPJ dele;
+// cada nota é ligada ao cliente pelo CNPJ do emitente (ou do destinatário).
+// Documentos que não são de clientes (ex.: compras do próprio escritório) não são guardados.
+
+// CNPJ do emitente está nas posições 7 a 20 da chave de acesso.
+const emitenteDaChave = (chave) => (String(chave || '').length === 44 ? String(chave).slice(6, 20) : '');
+
+function clientMatcher(clients) {
+  const byDoc = new Map();
+  const byRoot = new Map();
+  for (const client of clients) {
+    const digits = onlyDigits(client.cnpj);
+    if (digits.length !== 14 && digits.length !== 11) continue;
+    byDoc.set(digits, client);
+    if (digits.length === 14) byRoot.set(root(digits), [...(byRoot.get(root(digits)) || []), client]);
+  }
+  return (document) => {
+    const digits = onlyDigits(document);
+    if (!digits) return null;
+    if (byDoc.has(digits)) return byDoc.get(digits);
+    const sameRoot = digits.length === 14 ? byRoot.get(root(digits)) || [] : [];
+    return sameRoot.length === 1 ? sameRoot[0] : null; // filial com matriz cadastrada
+  };
+}
+
+async function syncOffice(firmId, { post = postSoap, pause = PAUSA_MS, force = false, refazer = false } = {}) {
+  assertPermanentStorage();
+  const key = `firm:${firmId}`;
+  if (running.has(key)) throw Object.assign(new Error('A busca de NF-e emitidas já está em andamento.'), { status: 409 });
+  running.add(key);
+  try {
+    const firm = await prisma.accountingFirm.findUnique({ where: { id: firmId } });
+    if (!firm?.certificatePfxEncrypted) {
+      throw Object.assign(new Error('Cadastre o certificado digital (e-CNPJ) do escritório em Configurações > Escritório.'), { status: 400 });
+    }
+    if (firm.certificateValidUntil && firm.certificateValidUntil < new Date()) {
+      throw Object.assign(new Error('O certificado digital do escritório está vencido. Envie o novo em Configurações > Escritório.'), { status: 400 });
+    }
+    const cnpj = onlyDigits(firm.cnpj);
+    if (cnpj.length !== 14) throw Object.assign(new Error('O CNPJ do escritório em Configurações > Escritório está incompleto.'), { status: 400 });
+    const cUFAutor = UF_CODIGO[String(firm.state || '').toUpperCase()];
+    if (!cUFAutor) throw Object.assign(new Error('Preencha o estado (UF) do escritório em Configurações > Escritório.'), { status: 400 });
+    if (!force && firm.officeNfeNextAllowedAt && firm.officeNfeNextAllowedAt > new Date()) {
+      const hora = firm.officeNfeNextAllowedAt.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+      throw Object.assign(new Error(`A SEFAZ só permite nova consulta do escritório a partir das ${hora} (horário de Brasília).`), { status: 429 });
+    }
+
+    await prisma.accountingFirm.update({ where: { id: firmId }, data: { officeNfeLastSyncStatus: 'EM_ANDAMENTO', officeNfeLastSyncError: null } });
+    const cert = {
+      pfx: certCrypto.decrypt(firm.certificatePfxEncrypted),
+      passphrase: certCrypto.decrypt(firm.certificatePassphraseEncrypted).toString('utf8'),
+    };
+    const clients = await prisma.client.findMany({ where: { accountingFirmId: firmId }, select: { id: true, cnpj: true, accountingFirmId: true } });
+    const matchClient = clientMatcher(clients);
+    let ultNsu = refazer ? 0n : firm.officeNfeLastNsu;
+    let saved = 0;
+    let ignorados = 0;
+    let nextAllowedAt = null;
+    let aviso = '';
+    let ultimaResposta = '';
+
+    for (let consulta = 0; consulta < MAX_CONSULTAS; consulta += 1) {
+      const response = await post(DIST_URL, 'http://www.portalfiscal.inf.br/nfe/wsdl/NFeDistribuicaoDFe/nfeDistDFeInteresse', distRequestXml({ cUFAutor, cnpj, ultNsu }), cert);
+      if (response.status === 403) throw new Error('A SEFAZ recusou o certificado do escritório (HTTP 403). Confira se é o e-CNPJ do escritório e se está válido.');
+      const ret = parseDistResponse(response.text);
+      ultimaResposta = `SEFAZ ${ret.cStat} - ${ret.xMotivo} (ultNSU ${ret.ultNsu}, maxNSU ${ret.maxNsu})`;
+      if (ret.cStat === '656') {
+        nextAllowedAt = new Date(Date.now() + UMA_HORA);
+        aviso = 'A SEFAZ pediu para aguardar 1 hora (consumo indevido). A próxima busca continua de onde parou.';
+        break;
+      }
+      if (ret.cStat === '137') {
+        if (ret.ultNsu > ultNsu) {
+          ultNsu = ret.ultNsu;
+          await prisma.accountingFirm.update({ where: { id: firmId }, data: { officeNfeLastNsu: ultNsu } });
+        }
+        if (ret.ultNsu < ret.maxNsu) {
+          if (pause) await sleep(pause);
+          continue;
+        }
+        nextAllowedAt = new Date(Date.now() + UMA_HORA);
+        break;
+      }
+      if (ret.cStat !== '138') throw new Error(`A SEFAZ respondeu ${ret.cStat} - ${ret.xMotivo}`);
+      if (ret.docs.length === 0) {
+        const trecho = String(response.text).replace(/\s+/g, ' ').slice(0, 600);
+        throw new Error(`A SEFAZ informou documentos (138), mas nenhum foi lido. Trecho da resposta: ${trecho}`);
+      }
+
+      for (const doc of ret.docs) {
+        const info = parseDistDoc(doc.xml, doc.schema, cnpj);
+        let client = null;
+        if (info.tipo === 'NFE') {
+          // Papel em relação ao cliente, não ao escritório.
+          const emitente = matchClient(info.emitenteDoc);
+          const destinatario = matchClient(info.destinatarioDoc);
+          client = emitente || destinatario;
+          if (client) info.papel = emitente ? 'EMITIDA' : 'RECEBIDA';
+        } else if (info.tipo === 'EVENTO' && info.chave) {
+          const nota = await prisma.nfeDocument.findFirst({ where: { accountingFirmId: firmId, chaveAcesso: info.chave, tipo: 'NFE' }, select: { clientId: true } });
+          client = (nota && clients.find((item) => item.id === nota.clientId)) || matchClient(emitenteDaChave(info.chave));
+        }
+        // Resumos são de notas recebidas pelo próprio escritório: não pertencem a clientes.
+        if (!client) { ignorados += 1; continue; }
+        if (await saveDoc({ client, doc, info, origem: 'ESCRITORIO' })) saved += 1;
+        if (info.tipo === 'EVENTO' && info.cancela) {
+          await prisma.nfeDocument.updateMany({ where: { clientId: client.id, chaveAcesso: info.chave, tipo: { in: ['NFE', 'RESUMO'] } }, data: { cancelada: true, ciencia: null } });
+        }
+      }
+      if (ret.ultNsu > ultNsu) ultNsu = ret.ultNsu;
+      await prisma.accountingFirm.update({ where: { id: firmId }, data: { officeNfeLastNsu: ultNsu } });
+      if (ret.ultNsu >= ret.maxNsu) { nextAllowedAt = new Date(Date.now() + UMA_HORA); break; }
+      if (pause) await sleep(pause);
+    }
+
+    const message = [saved ? `${saved} documento(s) novo(s) de clientes.` : 'Sem documentos novos de clientes.', ignorados ? `${ignorados} documento(s) que não são de clientes foram ignorados.` : '', aviso].filter(Boolean).join(' ');
+    await prisma.accountingFirm.update({
+      where: { id: firmId },
+      data: {
+        officeNfeLastSyncAt: new Date(),
+        officeNfeLastSyncStatus: 'SUCESSO',
+        officeNfeLastSyncError: [aviso, ultimaResposta].filter(Boolean).join(' | ') || null,
+        officeNfeLastSyncCount: saved,
+        ...(nextAllowedAt ? { officeNfeNextAllowedAt: nextAllowedAt } : {}),
+      },
+    });
+    return { saved, ignorados, message };
+  } catch (error) {
+    await prisma.accountingFirm.update({
+      where: { id: firmId },
+      data: { officeNfeLastSyncAt: new Date(), officeNfeLastSyncStatus: 'ERRO', officeNfeLastSyncError: String(error.message).slice(0, 1000) },
+    }).catch(() => {});
+    throw error;
+  } finally {
+    running.delete(key);
+  }
+}
+
 module.exports = {
   syncClient,
+  syncOffice,
   isRunning: (clientId) => running.has(clientId),
-  _private: { distRequestXml, parseDistResponse, parseDistDoc, signedEvento, eventoRequestXml, parseEventoResponse, loadSigningMaterial, nowBrasilia, UF_CODIGO },
+  isOfficeRunning: (firmId) => running.has(`firm:${firmId}`),
+  _private: { distRequestXml, parseDistResponse, parseDistDoc, signedEvento, eventoRequestXml, parseEventoResponse, loadSigningMaterial, nowBrasilia, UF_CODIGO, clientMatcher, emitenteDaChave },
 };

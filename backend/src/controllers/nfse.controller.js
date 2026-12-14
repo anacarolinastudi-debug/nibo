@@ -238,6 +238,16 @@ function nfeFilter(req, clientId) {
   return where;
 }
 
+// Com o filtro Emitidas/Recebidas, os eventos (cancelamento etc.) das notas daquele lado vêm junto.
+async function nfeWhere(req, clientId) {
+  const where = nfeFilter(req, clientId);
+  const papel = req.query.papel;
+  if (!['EMITIDA', 'RECEBIDA'].includes(papel)) return where;
+  const notas = await prisma.nfeDocument.findMany({ where: { ...firmWhere(req), clientId, papel, tipo: { in: ['NFE', 'RESUMO'] } }, select: { chaveAcesso: true } });
+  const chaves = [...new Set(notas.map((item) => item.chaveAcesso).filter(Boolean))];
+  return { ...where, OR: [{ papel }, { tipo: 'EVENTO', chaveAcesso: { in: chaves } }] };
+}
+
 async function syncNfeNow(req, res) {
   const client = await findClient(req);
   if (!client.nfseConfig) return res.status(400).json({ error: 'Cadastre o certificado digital da empresa antes de buscar as notas.' });
@@ -255,7 +265,7 @@ async function syncNfeNow(req, res) {
 
 async function listNfe(req, res) {
   const client = await findClient(req);
-  const documents = await prisma.nfeDocument.findMany({ where: nfeFilter(req, client.id), orderBy: [{ dataEmissao: 'desc' }, { nsu: 'desc' }], take: 1000 });
+  const documents = await prisma.nfeDocument.findMany({ where: await nfeWhere(req, client.id), orderBy: [{ dataEmissao: 'desc' }, { nsu: 'desc' }], take: 1000 });
   res.json(documents.map(serializeNfe));
 }
 
@@ -274,7 +284,7 @@ async function downloadNfeXml(req, res) {
 async function downloadNfeZip(req, res) {
   const client = await findClient(req);
   if (!monthRange(req.query.mes)) return res.status(400).json({ error: 'Informe o mês no formato AAAA-MM.' });
-  const documents = await prisma.nfeDocument.findMany({ where: { ...nfeFilter(req, client.id), tipo: { in: ['NFE', 'EVENTO'] } }, orderBy: { nsu: 'asc' } });
+  const documents = await prisma.nfeDocument.findMany({ where: { ...(await nfeWhere(req, client.id)), tipo: { in: ['NFE', 'EVENTO'] } }, orderBy: { nsu: 'asc' } });
   if (documents.length === 0) return res.status(404).json({ error: 'Nenhuma NF-e completa nesse mês.' });
   const files = [];
   const used = new Set();
@@ -295,4 +305,45 @@ async function downloadNfeZip(req, res) {
   res.send(nfseAdn.createZip(files));
 }
 
-module.exports = { listClients, uploadCertificate, removeCertificate, syncNow, listDocuments, downloadXml, downloadZip, syncNfeNow, listNfe, downloadNfeXml, downloadNfeZip };
+// ---------- NF-e emitidas pelos clientes (autXML com o CNPJ do escritório) ----------
+
+function serializeOffice(firm, running) {
+  const cnpj = onlyDigits(firm.cnpj);
+  return {
+    cnpj: cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5'),
+    state: firm.state || null,
+    certificate: firm.certificatePfxEncrypted
+      ? { subject: firm.certificateSubject, validUntil: firm.certificateValidUntil, expired: firm.certificateValidUntil ? firm.certificateValidUntil < new Date() : false }
+      : null,
+    lastSyncAt: firm.officeNfeLastSyncAt,
+    lastSyncStatus: running ? 'EM_ANDAMENTO' : firm.officeNfeLastSyncStatus,
+    lastSyncError: firm.officeNfeLastSyncError,
+    lastSyncCount: firm.officeNfeLastSyncCount,
+    nextAllowedAt: firm.officeNfeNextAllowedAt,
+  };
+}
+
+async function getOfficeNfe(req, res) {
+  const firm = await prisma.accountingFirm.findUnique({ where: { id: req.user.accountingFirmId } });
+  const emitidas = await prisma.nfeDocument.count({ where: { ...firmWhere(req), origem: 'ESCRITORIO', tipo: 'NFE' } });
+  res.json({ ...serializeOffice(firm, nfeDist.isOfficeRunning(firm.id)), emitidas });
+}
+
+async function syncOfficeNfe(req, res) {
+  const firmId = req.user.accountingFirmId;
+  if (nfeDist.isOfficeRunning(firmId)) return res.status(409).json({ error: 'A busca de NF-e emitidas já está em andamento.' });
+  nfseAdn.assertPermanentStorage();
+  const firm = await prisma.accountingFirm.findUnique({ where: { id: firmId } });
+  if (!firm.certificatePfxEncrypted) return res.status(400).json({ error: 'Cadastre o certificado digital (e-CNPJ) do escritório em Configurações > Escritório.' });
+  if (!firm.state) return res.status(400).json({ error: 'Preencha o estado (UF) do escritório em Configurações > Escritório.' });
+  const next = firm.officeNfeNextAllowedAt;
+  if (next && next > new Date()) {
+    const hora = next.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+    return res.status(429).json({ error: `A SEFAZ só permite nova consulta do escritório a partir das ${hora} (horário de Brasília).` });
+  }
+  const refazer = req.query.refazer === '1';
+  nfeDist.syncOffice(firmId, { refazer }).catch((error) => console.error('Busca de NF-e emitidas (escritório):', error.message));
+  res.status(202).json({ started: true });
+}
+
+module.exports = { getOfficeNfe, syncOfficeNfe, listClients, uploadCertificate, removeCertificate, syncNow, listDocuments, downloadXml, downloadZip, syncNfeNow, listNfe, downloadNfeXml, downloadNfeZip };
