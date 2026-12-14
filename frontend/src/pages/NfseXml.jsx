@@ -6,7 +6,7 @@ import FirmHeader from '../components/FirmHeader';
 import NiboRail from '../components/NiboRail';
 import ContentMenuLink from '../components/ContentMenuLink';
 import {
-  getOfficeNfe, syncOfficeNfe, downloadNfeXml, downloadNfeZip, downloadNfseXml, downloadNfseZip, listNfeDocuments, syncNfe, listNfseClients, listNfseDocuments, removeClientCertificate, syncNfse, uploadClientCertificate,
+  syncNfce, listNfceDocuments, downloadNfceXml, downloadNfceZip, getOfficeNfe, syncOfficeNfe, downloadNfeXml, downloadNfeZip, downloadNfseXml, downloadNfseZip, listNfeDocuments, syncNfe, listNfseClients, listNfseDocuments, removeClientCertificate, syncNfse, uploadClientCertificate,
 } from '../api/nfse';
 
 const TZ = 'America/Cuiaba';
@@ -42,6 +42,7 @@ function NfseHub() {
   const [certFor, setCertFor] = useState(null);
   const [selected, setSelected] = useState(null);
   const [nfeFor, setNfeFor] = useState(null);
+  const [nfceFor, setNfceFor] = useState(null);
   const [notice, setNotice] = useState('');
   const [office, setOffice] = useState(null);
 
@@ -51,7 +52,7 @@ function NfseHub() {
   ]).finally(() => setLoading(false)), []);
   useEffect(() => { load(); }, [load]);
 
-  const busy = office?.lastSyncStatus === 'EM_ANDAMENTO' || clients.some((client) => client.config?.lastSyncStatus === 'EM_ANDAMENTO' || client.config?.nfe?.lastSyncStatus === 'EM_ANDAMENTO');
+  const busy = office?.lastSyncStatus === 'EM_ANDAMENTO' || clients.some((client) => client.config?.lastSyncStatus === 'EM_ANDAMENTO' || client.config?.nfe?.lastSyncStatus === 'EM_ANDAMENTO' || client.config?.nfce?.lastSyncStatus === 'EM_ANDAMENTO');
 
   async function handleOfficeSync() {
     setNotice('');
@@ -82,6 +83,16 @@ function NfseHub() {
       setClients((rows) => rows.map((row) => (row.id === client.id ? { ...row, config: { ...row.config, lastSyncStatus: 'EM_ANDAMENTO', lastSyncError: null } } : row)));
     } catch (error) {
       setNotice(errorText(error, 'Não foi possível iniciar a busca.'));
+    }
+  }
+
+  async function handleNfceSync(client) {
+    setNotice('');
+    try {
+      await syncNfce(client.id);
+      setClients((rows) => rows.map((row) => (row.id === client.id ? { ...row, config: { ...row.config, nfce: { ...row.config.nfce, lastSyncStatus: 'EM_ANDAMENTO', lastSyncError: null } } } : row)));
+    } catch (error) {
+      setNotice(errorText(error, 'Não foi possível iniciar a busca de NFC-e.'));
     }
   }
 
@@ -144,12 +155,13 @@ function NfseHub() {
                   <th className="px-4 py-3">Última busca</th>
                   <th className="px-4 py-3">XMLs NFS-e</th>
                   <th className="px-4 py-3">NF-e (recebidas e emitidas)</th>
+                  <th className="px-4 py-3">NFC-e emitidas</th>
                   <th className="px-4 py-3"><span className="sr-only">Ações</span></th>
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((client) => <ClientRow key={client.id} client={client} onCert={() => setCertFor(client)} onSync={() => handleSync(client)} onRedo={() => handleSync(client, true)} onOpen={() => setSelected(client)} onNfeSync={() => handleNfeSync(client)} onNfeOpen={() => setNfeFor(client)} />)}
-                {filtered.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-[#78838a]">Nenhuma empresa encontrada.</td></tr>}
+                {filtered.map((client) => <ClientRow key={client.id} client={client} onCert={() => setCertFor(client)} onSync={() => handleSync(client)} onRedo={() => handleSync(client, true)} onOpen={() => setSelected(client)} onNfeSync={() => handleNfeSync(client)} onNfeOpen={() => setNfeFor(client)} onNfceSync={() => handleNfceSync(client)} onNfceOpen={() => setNfceFor(client)} />)}
+                {filtered.length === 0 && <tr><td colSpan={7} className="px-4 py-8 text-center text-[#78838a]">Nenhuma empresa encontrada.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -159,11 +171,14 @@ function NfseHub() {
     {certFor && <CertificateDialog client={certFor} onClose={() => setCertFor(null)} onSaved={() => { setCertFor(null); load(); }} />}
     {selected && <DocumentsDialog client={selected} onClose={() => setSelected(null)} />}
     {nfeFor && <NfeDialog client={nfeFor} onClose={() => setNfeFor(null)} />}
+    {nfceFor && <NfceDialog client={nfceFor} onClose={() => setNfceFor(null)} />}
   </div>;
 }
 
-function ClientRow({ client, onCert, onSync, onRedo, onOpen, onNfeSync, onNfeOpen }) {
+function ClientRow({ client, onCert, onSync, onRedo, onOpen, onNfeSync, onNfeOpen, onNfceSync, onNfceOpen }) {
   const nfe = client.config?.nfe;
+  const nfce = client.config?.nfce;
+  const isSp = String(client.state || '').toUpperCase() === 'SP';
   const config = client.config;
   const status = config?.lastSyncStatus;
   return <tr className="border-t border-[#dfe5e8] align-top">
@@ -192,6 +207,17 @@ function ClientRow({ client, onCert, onSync, onRedo, onOpen, onNfeSync, onNfeOpe
         <button type="button" onClick={onNfeSync} disabled={!client.config || client.config.expired || nfe?.lastSyncStatus === 'EM_ANDAMENTO'} className="rounded bg-[#2693d2] px-2 py-1 text-xs text-white disabled:opacity-50">Buscar NF-e</button>
         <button type="button" onClick={onNfeOpen} disabled={!client.nfeDocuments} className="rounded border border-[#2693d2] px-2 py-1 text-xs text-[#16829b] disabled:opacity-50">Ver NF-e</button>
       </div>
+    </td>
+    <td className="px-4 py-3">
+      {isSp ? <>
+        {nfce?.lastSyncStatus ? <span className={`rounded px-2 py-0.5 text-xs font-semibold ${STATUS_CLASS[nfce.lastSyncStatus] || ''}`}>{STATUS_LABEL[nfce.lastSyncStatus] || nfce.lastSyncStatus}</span> : <span className="text-xs text-[#9aa5ad]">Nunca buscado</span>}
+        <p className="mt-1 text-xs text-[#78838a]">{client.nfceDocuments || 0} nota(s){nfce?.lastSyncAt ? ` · ${dateTimeBr(nfce.lastSyncAt)}` : ''}</p>
+        {nfce?.lastSyncError && <p className={`mt-1 max-w-xs text-xs ${nfce.lastSyncStatus === 'ERRO' ? 'text-red-600' : 'text-[#78838a]'}`}>{nfce.lastSyncError}</p>}
+        <div className="mt-2 flex gap-2">
+          <button type="button" onClick={onNfceSync} disabled={!client.config || client.config.expired || nfce?.lastSyncStatus === 'EM_ANDAMENTO'} className="rounded bg-[#2693d2] px-2 py-1 text-xs text-white disabled:opacity-50">Buscar NFC-e</button>
+          <button type="button" onClick={onNfceOpen} disabled={!client.nfceDocuments} className="rounded border border-[#2693d2] px-2 py-1 text-xs text-[#16829b] disabled:opacity-50">Ver NFC-e</button>
+        </div>
+      </> : <p className="max-w-[160px] text-xs text-[#9aa5ad]">{client.state ? `Sem busca automática em ${client.state}. Importação de XML em breve.` : 'Preencha o estado no cadastro do cliente.'}</p>}
     </td>
     <td className="px-4 py-3">
       <div className="flex flex-wrap justify-end gap-2">
@@ -377,6 +403,66 @@ function OfficeNfeCard({ office, onSync }) {
 }
 
 const CIENCIA_LABEL = { PENDENTE: 'aguardando Ciência', ENVIADA: 'Ciência registrada, XML completo na próxima busca', ERRO: 'Ciência recusada' };
+
+function NfceDialog({ client, onClose }) {
+  const [mes, setMes] = useState(previousMonth());
+  const [docs, setDocs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setLoading(true);
+    setError('');
+    listNfceDocuments(client.id, { mes })
+      .then(setDocs)
+      .catch((err) => setError(errorText(err, 'Não foi possível carregar as NFC-e.')))
+      .finally(() => setLoading(false));
+  }, [client.id, mes]);
+
+  const validas = docs.filter((doc) => !doc.cancelada);
+  const total = validas.reduce((sum, doc) => sum + (doc.valorTotal || 0), 0);
+
+  async function zip() {
+    setError('');
+    try { await downloadNfceZip(client.id, { mes }, client.name); } catch (err) {
+      setError(err.response?.status === 404 ? 'Nenhuma NFC-e nesse mês.' : 'Não foi possível gerar o ZIP.');
+    }
+  }
+
+  return <Dialog title={`NFC-e emitidas por ${client.name}`} onClose={onClose} wide>
+    <div className="p-5 text-sm">
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <label><span className="mb-1 block text-xs font-medium">Mês de emissão</span><input type="month" value={mes} onChange={(event) => setMes(event.target.value)} className="rounded border border-[#d8dfe3] px-3 py-2" /></label>
+        <button type="button" onClick={zip} disabled={!docs.length} className="inline-flex items-center gap-2 rounded bg-[#2693d2] px-4 py-2 text-white disabled:opacity-50"><FileArchive size={16} aria-hidden="true" /> Baixar ZIP do mês</button>
+        <div className="ml-auto text-right text-[#68737a]">
+          <p>{validas.length} nota(s) · <b className="text-[#3f4548]">{money(total)}</b></p>
+          {docs.length > validas.length && <p className="text-xs">{docs.length - validas.length} cancelada(s)</p>}
+        </div>
+      </div>
+      {error && <p role="alert" className="mb-3 rounded bg-red-50 px-3 py-2 text-red-700">{error}</p>}
+      <div className="max-h-[60vh] overflow-auto rounded border border-[#dfe5e8]">
+        <table className="w-full min-w-[640px] text-left">
+          <thead className="sticky top-0 bg-[#f3f3f3]">
+            <tr><th className="px-3 py-2">Nº</th><th className="px-3 py-2">Série</th><th className="px-3 py-2">Emissão</th><th className="px-3 py-2">Consumidor</th><th className="px-3 py-2 text-right">Valor</th><th className="px-3 py-2"><span className="sr-only">XML</span></th></tr>
+          </thead>
+          <tbody>
+            {loading && <tr><td colSpan={6} className="px-3 py-6 text-center text-[#78838a]">Carregando…</td></tr>}
+            {!loading && docs.length === 0 && <tr><td colSpan={6} className="px-3 py-6 text-center text-[#78838a]">Nenhuma NFC-e nesse mês.</td></tr>}
+            {!loading && docs.map((doc) => <tr key={doc.id} className={`border-t border-[#dfe5e8] ${doc.cancelada ? 'text-[#9aa5ad] line-through' : ''}`}>
+              <td className="px-3 py-2">{doc.numero || '-'}</td>
+              <td className="px-3 py-2">{doc.serie || '-'}</td>
+              <td className="px-3 py-2">{dateTimeBr(doc.dataEmissao)}</td>
+              <td className="px-3 py-2 text-xs">{doc.destinatarioDoc || 'Não identificado'}{doc.cancelada && <span className="ml-1 rounded bg-red-100 px-1 text-[10px] text-red-700">cancelada</span>}</td>
+              <td className="px-3 py-2 text-right">{money(doc.valorTotal)}</td>
+              <td className="px-3 py-2 text-right"><button type="button" onClick={() => downloadNfceXml(doc.id, `${doc.chaveAcesso}.xml`)} aria-label={`Baixar XML da NFC-e ${doc.numero || doc.chaveAcesso}`} className="rounded p-1 text-[#16829b] hover:bg-[#f4f7fb]"><Download size={16} /></button></td>
+            </tr>)}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-xs text-[#78838a]">Vêm do serviço da SEFAZ-SP, com o certificado da própria empresa. A SEFAZ-SP só disponibiliza os últimos 100 dias: a busca roda todo dia às 5h para não perder nenhuma.</p>
+    </div>
+  </Dialog>;
+}
 
 const NFE_ABAS = [['RECEBIDA', 'Recebidas'], ['EMITIDA', 'Emitidas'], ['', 'Todas']];
 

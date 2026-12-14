@@ -4,6 +4,7 @@ const { inspectPfx } = require('../utils/certInspect');
 const fileStorage = require('../services/fileStorage.service');
 const nfseAdn = require('../services/nfseAdn.service');
 const nfeDist = require('../services/nfeDist.service');
+const nfceSp = require('../services/nfceSp.service');
 
 const { onlyDigits, cnpjRoot } = nfseAdn._private;
 
@@ -37,6 +38,13 @@ function serializeConfig(config) {
       lastSyncError: config.nfeLastSyncError,
       lastSyncCount: config.nfeLastSyncCount,
       nextAllowedAt: config.nfeNextAllowedAt,
+    },
+    nfce: {
+      lastSyncAt: config.nfceLastSyncAt,
+      lastSyncStatus: config.nfceLastSyncStatus,
+      lastSyncError: config.nfceLastSyncError,
+      lastSyncCount: config.nfceLastSyncCount,
+      nextAllowedAt: config.nfceNextAllowedAt,
     },
   };
 }
@@ -87,6 +95,8 @@ async function listClients(req, res) {
   const countBy = Object.fromEntries(counts.map((row) => [row.clientId, row._count._all]));
   const nfeCounts = await prisma.nfeDocument.groupBy({ by: ['clientId'], where: firmWhere(req), _count: { _all: true } });
   const nfeBy = Object.fromEntries(nfeCounts.map((row) => [row.clientId, row._count._all]));
+  const nfceCounts = await prisma.nfceDocument.groupBy({ by: ['clientId'], where: firmWhere(req), _count: { _all: true } });
+  const nfceBy = Object.fromEntries(nfceCounts.map((row) => [row.clientId, row._count._all]));
   res.json(clients.map((client) => ({
     id: client.id,
     name: client.name,
@@ -94,6 +104,7 @@ async function listClients(req, res) {
     code: client.code,
     documents: countBy[client.id] || 0,
     nfeDocuments: nfeBy[client.id] || 0,
+    nfceDocuments: nfceBy[client.id] || 0,
     state: client.state || null,
     config: serializeConfig(client.nfseConfig),
   })));
@@ -346,4 +357,80 @@ async function syncOfficeNfe(req, res) {
   res.status(202).json({ started: true });
 }
 
-module.exports = { getOfficeNfe, syncOfficeNfe, listClients, uploadCertificate, removeCertificate, syncNow, listDocuments, downloadXml, downloadZip, syncNfeNow, listNfe, downloadNfeXml, downloadNfeZip };
+// ---------- NFC-e (modelo 65) emitidas — SEFAZ-SP ----------
+
+function serializeNfce(doc) {
+  return {
+    id: doc.id,
+    chaveAcesso: doc.chaveAcesso,
+    numero: doc.numero,
+    serie: doc.serie,
+    dataEmissao: doc.dataEmissao,
+    valorTotal: doc.valorTotal === null ? null : Number(doc.valorTotal),
+    destinatarioDoc: doc.destinatarioDoc,
+    cancelada: doc.cancelada,
+    temEventos: Boolean(doc.eventosRef),
+  };
+}
+
+function nfceFilter(req, clientId) {
+  const where = { ...firmWhere(req), clientId };
+  const range = monthRange(req.query.mes);
+  if (range) where.dataEmissao = range;
+  return where;
+}
+
+async function syncNfceNow(req, res) {
+  const client = await findClient(req);
+  if (!client.nfseConfig) return res.status(400).json({ error: 'Cadastre o certificado digital da empresa antes de buscar as notas.' });
+  if (String(client.state || '').toUpperCase() !== 'SP') return res.status(400).json({ error: 'A busca automática de NFC-e existe só para empresas de São Paulo. Para outros estados, importe os XMLs.' });
+  if (nfceSp.isRunning(client.id)) return res.status(409).json({ error: 'A busca de NFC-e deste cliente já está em andamento.' });
+  nfseAdn.assertPermanentStorage();
+  const next = client.nfseConfig.nfceNextAllowedAt;
+  if (next && next > new Date()) {
+    const hora = next.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+    return res.status(429).json({ error: `A SEFAZ-SP só permite nova consulta desta empresa a partir das ${hora} (horário de Brasília).` });
+  }
+  nfceSp.syncClient(client.id).catch((error) => console.error(`Busca de NFC-e (${client.name}):`, error.message));
+  res.status(202).json({ started: true });
+}
+
+async function listNfce(req, res) {
+  const client = await findClient(req);
+  const documents = await prisma.nfceDocument.findMany({ where: nfceFilter(req, client.id), orderBy: [{ dataEmissao: 'desc' }], take: 5000 });
+  res.json(documents.map(serializeNfce));
+}
+
+async function downloadNfceXml(req, res) {
+  const doc = await prisma.nfceDocument.findFirst({ where: { id: req.params.id, ...firmWhere(req) } });
+  if (!doc) return res.status(404).json({ error: 'Documento não encontrado.' });
+  const buffer = await fileStorage.readFile(doc.xmlRef);
+  if (!buffer) return res.status(404).json({ error: 'O arquivo XML não está mais disponível.' });
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${doc.chaveAcesso}.xml"`);
+  res.send(buffer);
+}
+
+async function downloadNfceZip(req, res) {
+  const client = await findClient(req);
+  if (!monthRange(req.query.mes)) return res.status(400).json({ error: 'Informe o mês no formato AAAA-MM.' });
+  const documents = await prisma.nfceDocument.findMany({ where: nfceFilter(req, client.id), orderBy: { dataEmissao: 'asc' } });
+  if (documents.length === 0) return res.status(404).json({ error: 'Nenhuma NFC-e nesse mês.' });
+  const files = [];
+  for (const doc of documents) {
+    const buffer = await fileStorage.readFile(doc.xmlRef);
+    if (buffer) files.push({ name: `${doc.cancelada ? 'Canceladas/' : ''}${doc.chaveAcesso}.xml`, data: buffer });
+    if (doc.eventosRef) {
+      const eventos = await fileStorage.readFile(doc.eventosRef);
+      if (eventos) files.push({ name: `Eventos/${doc.chaveAcesso}-eventos.xml`, data: eventos });
+    }
+  }
+  if (files.length === 0) return res.status(410).json({ error: 'Os XMLs deste mês não estão mais no armazenamento.' });
+  const [year, month] = req.query.mes.split('-');
+  const safeName = client.name.normalize('NFD').replace(/[^\w ]/g, '').trim().replace(/\s+/g, '_').slice(0, 60);
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', `attachment; filename="NFCe_${safeName}_${month}${year}.zip"`);
+  res.send(nfseAdn.createZip(files));
+}
+
+module.exports = { syncNfceNow, listNfce, downloadNfceXml, downloadNfceZip, getOfficeNfe, syncOfficeNfe, listClients, uploadCertificate, removeCertificate, syncNow, listDocuments, downloadXml, downloadZip, syncNfeNow, listNfe, downloadNfeXml, downloadNfeZip };

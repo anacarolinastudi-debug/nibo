@@ -48,6 +48,26 @@ export async function downloadNfseZip(clientId, params, clientName = '') {
   saveBlob(response, `NFSe_${safeName ? `${safeName}_` : ''}${month}${year}.zip`);
 }
 
+export function syncNfce(clientId) {
+  return api.post(`/nfse/clients/${clientId}/nfce/sync`).then((res) => res.data);
+}
+
+export function listNfceDocuments(clientId, params) {
+  return api.get(`/nfse/clients/${clientId}/nfce/documents`, { params }).then((res) => res.data);
+}
+
+export async function downloadNfceXml(documentId, fallbackName) {
+  const response = await api.get(`/nfse/nfce/documents/${documentId}/xml`, { responseType: 'blob' });
+  saveBlob(response, fallbackName);
+}
+
+export async function downloadNfceZip(clientId, params, clientName = '') {
+  const response = await api.get(`/nfse/clients/${clientId}/nfce/zip`, { params, responseType: 'blob' });
+  const [year, month] = String(params.mes).split('-');
+  const safeName = clientName.normalize('NFD').replace(/[^\w ]/g, '').trim().replace(/\s+/g, '_').slice(0, 60);
+  saveBlob(response, `NFCe_${safeName ? `${safeName}_` : ''}${month}${year}.zip`);
+}
+
 export function getOfficeNfe() {
   return api.get('/nfse/office/nfe').then((res) => res.data);
 }

@@ -323,6 +323,7 @@ model Client {
   nfseDocuments      NfseDocument[]
   nfseConfig         ClientNfseConfig?
   nfeDocuments       NfeDocument[]
+  nfceDocuments      NfceDocument[]
 
   @@index([accountingFirmId])
   @@map("clients")
@@ -354,6 +355,12 @@ model ClientNfseConfig {
   nfeLastSyncError               String?
   nfeLastSyncCount               Int?
   nfeNextAllowedAt               DateTime?
+  // NFC-e emitidas (serviço da SEFAZ-SP)
+  nfceLastSyncAt                 DateTime?
+  nfceLastSyncStatus             String?
+  nfceLastSyncError              String?
+  nfceLastSyncCount              Int?
+  nfceNextAllowedAt              DateTime?
   updatedAt                      DateTime  @updatedAt
 
   @@index([accountingFirmId])
@@ -1349,4 +1356,30 @@ model Contract {
   @@index([accountingFirmId])
   @@index([clientId])
   @@map("contracts")
+}
+
+// NFC-e (modelo 65) emitidas pelo cliente. Em SP vêm do serviço NFCeListagemChaves +
+// NFCeDownloadXML da SEFAZ-SP, com o certificado do próprio cliente (últimos 100 dias).
+model NfceDocument {
+  id               String    @id @default(uuid())
+  accountingFirmId String
+  clientId         String
+  client           Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  chaveAcesso      String
+  numero           String?
+  serie            String?
+  dataEmissao      DateTime?
+  valorTotal       Decimal?  @db.Decimal(14, 2)
+  destinatarioDoc  String?
+  protocolo        String?
+  cancelada        Boolean   @default(false)
+  origem           String    @default("SEFAZ_SP")
+  xmlRef           String
+  eventosRef       String?
+  createdAt        DateTime  @default(now())
+
+  @@unique([clientId, chaveAcesso])
+  @@index([accountingFirmId])
+  @@index([clientId, dataEmissao])
+  @@map("nfce_documents")
 }
