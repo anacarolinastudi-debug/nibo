@@ -48,13 +48,14 @@ function spDateTime(date) {
 
 // ---------- HTTP / SOAP ----------
 
-function httpsRequest(url, { method = 'GET', body, headers = {}, pfx, passphrase }) {
+function httpsOnce(url, { method = 'GET', body, headers = {}, pfx, passphrase, tls12 = false }) {
   return new Promise((resolve, reject) => {
     const payload = body ? Buffer.from(body, 'utf8') : null;
     const req = https.request(url, {
       method,
       pfx,
       passphrase,
+      ...(tls12 ? { maxVersion: 'TLSv1.2' } : {}),
       timeout: 60000,
       headers: { ...headers, ...(payload ? { 'Content-Length': payload.length } : {}) },
     }, (res) => {
@@ -69,6 +70,34 @@ function httpsRequest(url, { method = 'GET', body, headers = {}, pfx, passphrase
     });
     if (payload) req.end(payload); else req.end();
   });
+}
+
+// Conexão cortada (ECONNRESET): tenta de novo em TLS 1.2. Se continuar, testa a
+// conexão sem certificado para dizer se o bloqueio é do endereço do servidor.
+let preferTls12 = false;
+async function httpsRequest(url, options) {
+  try {
+    return await httpsOnce(url, { ...options, tls12: preferTls12 });
+  } catch (error) {
+    if (!/ECONNRESET|socket hang up/i.test(`${error.code} ${error.message}`)) throw error;
+    if (!preferTls12) {
+      try {
+        const res = await httpsOnce(url, { ...options, tls12: true });
+        preferTls12 = true;
+        return res;
+      } catch {
+        // segue para o diagnóstico
+      }
+    }
+    let semCertificado;
+    try {
+      const probe = await httpsOnce(url, { method: 'GET' });
+      semCertificado = `sem certificado a SEFAZ-SP responde (HTTP ${probe.status})`;
+    } catch (probeError) {
+      semCertificado = `nem sem certificado a SEFAZ-SP aceita a conexão (${probeError.code || probeError.message})`;
+    }
+    throw new Error(`A SEFAZ-SP cortou a conexão (${error.code || error.message}); ${semCertificado}. Se ela recusa até sem certificado, o bloqueio é do endereço do servidor (fora do Brasil).`);
+  }
 }
 
 // O endereço lógico (namespace) e a ação SOAP só aparecem no WSDL, que exige o
