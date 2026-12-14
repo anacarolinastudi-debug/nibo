@@ -48,6 +48,13 @@ export async function downloadNfseZip(clientId, params, clientName = '') {
   saveBlob(response, `NFSe_${safeName ? `${safeName}_` : ''}${month}${year}.zip`);
 }
 
+// Envia um lote de XMLs (File/Blob com nome) para importação.
+export function importXmlBatch(files) {
+  const form = new FormData();
+  files.forEach(({ name, blob }) => form.append('files', blob, name));
+  return api.post('/nfse/import', form).then((res) => res.data);
+}
+
 export function syncNfce(clientId) {
   return api.post(`/nfse/clients/${clientId}/nfce/sync`).then((res) => res.data);
 }

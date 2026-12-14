@@ -3,6 +3,9 @@ const router = express.Router();
 const ctrl = require('../controllers/nfse.controller');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const uploadMemory = require('../middleware/uploadMemory');
+const multer = require('multer');
+// XMLs de notas: até 200 por lote, 5 MB cada (o navegador abre os ZIPs e envia em lotes).
+const uploadXml = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 200 } });
 
 // XMLs de NFS-e e certificados das empresas: só a equipe do escritório.
 router.use(requireAuth, requireRole('ADMIN', 'ACCOUNTANT'));
@@ -21,6 +24,7 @@ router.get('/documents/:id/xml', ctrl.downloadXml);
 // NF-e (modelo 55) recebidas pela distribuição de DF-e da SEFAZ
 router.post('/clients/:clientId/nfe/sync', ctrl.syncNfeNow);
 router.get('/office/nfe', ctrl.getOfficeNfe);
+router.post('/import', uploadXml.array('files', 200), ctrl.importXml);
 router.post('/clients/:clientId/nfce/sync', ctrl.syncNfceNow);
 router.get('/clients/:clientId/nfce/documents', ctrl.listNfce);
 router.get('/clients/:clientId/nfce/zip', ctrl.downloadNfceZip);

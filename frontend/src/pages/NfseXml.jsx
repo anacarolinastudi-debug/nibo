@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { Download, FileArchive, KeyRound, RefreshCw, Search, TriangleAlert, X } from 'lucide-react';
+import { Download, FileArchive, KeyRound, RefreshCw, Search, TriangleAlert, Upload, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import FirmHeader from '../components/FirmHeader';
 import NiboRail from '../components/NiboRail';
 import ContentMenuLink from '../components/ContentMenuLink';
 import {
-  syncNfce, listNfceDocuments, downloadNfceXml, downloadNfceZip, getOfficeNfe, syncOfficeNfe, downloadNfeXml, downloadNfeZip, downloadNfseXml, downloadNfseZip, listNfeDocuments, syncNfe, listNfseClients, listNfseDocuments, removeClientCertificate, syncNfse, uploadClientCertificate,
+  importXmlBatch, syncNfce, listNfceDocuments, downloadNfceXml, downloadNfceZip, getOfficeNfe, syncOfficeNfe, downloadNfeXml, downloadNfeZip, downloadNfseXml, downloadNfseZip, listNfeDocuments, syncNfe, listNfseClients, listNfseDocuments, removeClientCertificate, syncNfse, uploadClientCertificate,
 } from '../api/nfse';
 
 const TZ = 'America/Cuiaba';
@@ -43,6 +43,7 @@ function NfseHub() {
   const [selected, setSelected] = useState(null);
   const [nfeFor, setNfeFor] = useState(null);
   const [nfceFor, setNfceFor] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const [office, setOffice] = useState(null);
 
@@ -129,7 +130,10 @@ function NfseHub() {
               Busca as NFS-e emitidas e recebidas de cada empresa direto no Ambiente de Dados Nacional, com o certificado digital da própria empresa. Roda sozinho todo dia às 5h e não pede captcha.
             </p>
           </div>
-          <button type="button" onClick={load} className="inline-flex items-center gap-2 rounded border px-3 py-2 text-sm text-[#16829b] hover:bg-[#f4f7fb]"><RefreshCw size={16} aria-hidden="true" /> Atualizar</button>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setImportOpen(true)} className="inline-flex items-center gap-2 rounded bg-[#2693d2] px-3 py-2 text-sm text-white"><Upload size={16} aria-hidden="true" /> Importar XML</button>
+            <button type="button" onClick={load} className="inline-flex items-center gap-2 rounded border px-3 py-2 text-sm text-[#16829b] hover:bg-[#f4f7fb]"><RefreshCw size={16} aria-hidden="true" /> Atualizar</button>
+          </div>
         </header>
 
         {notice && <p role="alert" className="mb-4 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{notice}</p>}
@@ -172,6 +176,7 @@ function NfseHub() {
     {selected && <DocumentsDialog client={selected} onClose={() => setSelected(null)} />}
     {nfeFor && <NfeDialog client={nfeFor} onClose={() => setNfeFor(null)} />}
     {nfceFor && <NfceDialog client={nfceFor} onClose={() => setNfceFor(null)} />}
+    {importOpen && <ImportDialog onClose={() => { setImportOpen(false); load(); }} />}
   </div>;
 }
 
@@ -217,7 +222,11 @@ function ClientRow({ client, onCert, onSync, onRedo, onOpen, onNfeSync, onNfeOpe
           <button type="button" onClick={onNfceSync} disabled={!client.config || client.config.expired || nfce?.lastSyncStatus === 'EM_ANDAMENTO'} className="rounded bg-[#2693d2] px-2 py-1 text-xs text-white disabled:opacity-50">Buscar NFC-e</button>
           <button type="button" onClick={onNfceOpen} disabled={!client.nfceDocuments} className="rounded border border-[#2693d2] px-2 py-1 text-xs text-[#16829b] disabled:opacity-50">Ver NFC-e</button>
         </div>
-      </> : <p className="max-w-[160px] text-xs text-[#9aa5ad]">{client.state ? `Sem busca automática em ${client.state}. Importação de XML em breve.` : 'Preencha o estado no cadastro do cliente.'}</p>}
+      </> : <>
+        <p className="text-xs text-[#78838a]">{client.nfceDocuments || 0} nota(s) importada(s)</p>
+        <p className="mt-1 max-w-[170px] text-xs text-[#9aa5ad]">{client.state ? `Sem busca automática em ${client.state}: use Importar XML.` : 'Preencha o estado no cadastro do cliente.'}</p>
+        {client.nfceDocuments > 0 && <button type="button" onClick={onNfceOpen} className="mt-2 rounded border border-[#2693d2] px-2 py-1 text-xs text-[#16829b]">Ver NFC-e</button>}
+      </>}
     </td>
     <td className="px-4 py-3">
       <div className="flex flex-wrap justify-end gap-2">
@@ -404,6 +413,101 @@ function OfficeNfeCard({ office, onSync }) {
 
 const CIENCIA_LABEL = { PENDENTE: 'aguardando Ciência', ENVIADA: 'Ciência registrada, XML completo na próxima busca', ERRO: 'Ciência recusada' };
 
+const LOTE = 100;
+
+// Junta os XMLs escolhidos: arquivos .xml soltos e o conteúdo de arquivos .zip (inclusive subpastas).
+async function collectXmlFiles(fileList, onProgress) {
+  const out = [];
+  for (const file of fileList) {
+    if (/\.xml$/i.test(file.name)) { out.push({ name: file.name, blob: file }); continue; }
+    if (/\.zip$/i.test(file.name)) {
+      onProgress(`Abrindo ${file.name}…`);
+      const JSZip = (await import('jszip')).default;
+      const zip = await JSZip.loadAsync(file);
+      const entries = Object.values(zip.files).filter((entry) => !entry.dir && /\.xml$/i.test(entry.name));
+      for (const entry of entries) out.push({ name: entry.name.split('/').pop(), blob: await entry.async('blob') });
+    }
+  }
+  return out;
+}
+
+function somar(total, parte) {
+  const out = { ...total };
+  for (const campo of ['nfeEmitidas', 'nfeRecebidas', 'nfce', 'eventos', 'repetidos']) out[campo] = (out[campo] || 0) + (parte[campo] || 0);
+  out.ignorados = [...(out.ignorados || []), ...(parte.ignorados || [])];
+  out.porCliente = { ...(out.porCliente || {}) };
+  for (const [id, item] of Object.entries(parte.porCliente || {})) {
+    const atual = out.porCliente[id] || { cliente: item.cliente, nfeEmitidas: 0, nfeRecebidas: 0, nfce: 0, eventos: 0 };
+    out.porCliente[id] = { cliente: item.cliente, nfeEmitidas: atual.nfeEmitidas + item.nfeEmitidas, nfeRecebidas: atual.nfeRecebidas + item.nfeRecebidas, nfce: atual.nfce + item.nfce, eventos: atual.eventos + item.eventos };
+  }
+  return out;
+}
+
+function ImportDialog({ onClose }) {
+  const [files, setFiles] = useState([]);
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [resumo, setResumo] = useState(null);
+  const [error, setError] = useState('');
+
+  async function run(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setResumo(null);
+    try {
+      const xmls = await collectXmlFiles(files, setStatus);
+      if (!xmls.length) throw new Error('Nenhum arquivo .xml encontrado nos arquivos escolhidos.');
+      let total = {};
+      for (let i = 0; i < xmls.length; i += LOTE) {
+        setStatus(`Importando ${Math.min(i + LOTE, xmls.length)} de ${xmls.length} XMLs…`);
+        total = somar(total, await importXmlBatch(xmls.slice(i, i + LOTE)));
+        setResumo(total);
+      }
+      setStatus(`Concluído: ${xmls.length} XML(s) lidos.`);
+    } catch (err) {
+      setError(err.response?.data?.error || err.message || 'Não foi possível importar.');
+      setStatus('');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const clientes = Object.values(resumo?.porCliente || {});
+  return <Dialog title="Importar XML de notas" onClose={busy ? () => {} : onClose} wide>
+    <form onSubmit={run} className="p-5 text-sm">
+      <p className="mb-3 text-[#68737a]">
+        Envie XMLs de <b>NF-e</b>, <b>NFC-e</b> e <b>eventos</b> (cancelamento, carta de correção), soltos ou em arquivos <b>.zip</b> exportados do emissor.
+        Cada nota vai sozinha para o cliente certo pelo CNPJ do emitente ou do destinatário. Notas repetidas não entram de novo. NFS-e não precisa: já vem automático.
+      </p>
+      <label className="block rounded border border-dashed border-[#2693d2] bg-[#f8fbfd] p-4">
+        <span className="mb-2 block font-medium">Arquivos (.xml ou .zip)</span>
+        <input type="file" multiple accept=".xml,.zip,application/xml,text/xml,application/zip" onChange={(event) => setFiles([...event.target.files])} disabled={busy} />
+        {files.length > 0 && <span className="mt-2 block text-xs text-[#78838a]">{files.length} arquivo(s) escolhido(s)</span>}
+      </label>
+      <div className="mt-4 flex items-center gap-3">
+        <button type="submit" disabled={busy || !files.length} className="inline-flex items-center gap-2 rounded bg-[#2693d2] px-4 py-2 text-white disabled:opacity-50"><Upload size={16} aria-hidden="true" /> {busy ? 'Importando…' : 'Importar'}</button>
+        {status && <p role="status" aria-live="polite" className="text-[#68737a]">{status}</p>}
+      </div>
+      {error && <p role="alert" className="mt-3 rounded bg-red-50 px-3 py-2 text-red-700">{error}</p>}
+      {resumo && <div className="mt-5">
+        <p className="mb-2 font-semibold">
+          {resumo.nfeEmitidas || 0} NF-e emitida(s) · {resumo.nfeRecebidas || 0} NF-e recebida(s) · {resumo.nfce || 0} NFC-e · {resumo.eventos || 0} evento(s)
+          {resumo.repetidos ? ` · ${resumo.repetidos} já estavam no sistema` : ''}
+        </p>
+        {clientes.length > 0 && <table className="mb-3 w-full text-left">
+          <thead className="bg-[#f3f3f3]"><tr><th className="px-3 py-2">Cliente</th><th className="px-3 py-2">NF-e emitidas</th><th className="px-3 py-2">NF-e recebidas</th><th className="px-3 py-2">NFC-e</th><th className="px-3 py-2">Eventos</th></tr></thead>
+          <tbody>{clientes.map((item) => <tr key={item.cliente} className="border-t"><td className="px-3 py-2">{item.cliente}</td><td className="px-3 py-2">{item.nfeEmitidas}</td><td className="px-3 py-2">{item.nfeRecebidas}</td><td className="px-3 py-2">{item.nfce}</td><td className="px-3 py-2">{item.eventos}</td></tr>)}</tbody>
+        </table>}
+        {resumo.ignorados?.length > 0 && <details className="rounded border border-amber-200 bg-amber-50 p-3 text-amber-900">
+          <summary className="cursor-pointer">{resumo.ignorados.length} arquivo(s) não importado(s)</summary>
+          <ul className="mt-2 max-h-48 list-disc overflow-auto pl-5 text-xs">{resumo.ignorados.slice(0, 200).map((item, i) => <li key={i}><b>{item.arquivo}</b>: {item.motivo}</li>)}</ul>
+        </details>}
+      </div>}
+    </form>
+  </Dialog>;
+}
+
 function NfceDialog({ client, onClose }) {
   const [mes, setMes] = useState(previousMonth());
   const [docs, setDocs] = useState([]);
@@ -459,7 +563,7 @@ function NfceDialog({ client, onClose }) {
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-[#78838a]">Vêm do serviço da SEFAZ-SP, com o certificado da própria empresa. A SEFAZ-SP só disponibiliza os últimos 100 dias: a busca roda todo dia às 5h para não perder nenhuma.</p>
+      <p className="mt-3 text-xs text-[#78838a]">Em São Paulo vêm do serviço da SEFAZ-SP, com o certificado da própria empresa (últimos 100 dias, busca todo dia às 5h). Nos outros estados, entram pelo botão Importar XML.</p>
     </div>
   </Dialog>;
 }

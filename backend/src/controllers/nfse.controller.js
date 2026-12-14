@@ -5,6 +5,7 @@ const fileStorage = require('../services/fileStorage.service');
 const nfseAdn = require('../services/nfseAdn.service');
 const nfeDist = require('../services/nfeDist.service');
 const nfceSp = require('../services/nfceSp.service');
+const nfeImport = require('../services/nfeImport.service');
 
 const { onlyDigits, cnpjRoot } = nfseAdn._private;
 
@@ -433,4 +434,12 @@ async function downloadNfceZip(req, res) {
   res.send(nfseAdn.createZip(files));
 }
 
-module.exports = { syncNfceNow, listNfce, downloadNfceXml, downloadNfceZip, getOfficeNfe, syncOfficeNfe, listClients, uploadCertificate, removeCertificate, syncNow, listDocuments, downloadXml, downloadZip, syncNfeNow, listNfe, downloadNfeXml, downloadNfeZip };
+// Importação de XMLs (NF-e, NFC-e e eventos). O navegador abre os ZIPs e envia os XMLs em lotes.
+async function importXml(req, res) {
+  const files = (req.files || []).map((file) => ({ name: file.originalname, buffer: file.buffer }));
+  if (!files.length) return res.status(400).json({ error: 'Nenhum arquivo XML enviado.' });
+  nfseAdn.assertPermanentStorage();
+  res.json(await nfeImport.importFiles(req.user.accountingFirmId, files));
+}
+
+module.exports = { importXml, syncNfceNow, listNfce, downloadNfceXml, downloadNfceZip, getOfficeNfe, syncOfficeNfe, listClients, uploadCertificate, removeCertificate, syncNow, listDocuments, downloadXml, downloadZip, syncNfeNow, listNfe, downloadNfeXml, downloadNfeZip };
