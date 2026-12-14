@@ -6,6 +6,7 @@ const nfseAdn = require('../services/nfseAdn.service');
 const nfeDist = require('../services/nfeDist.service');
 const nfceSp = require('../services/nfceSp.service');
 const nfeImport = require('../services/nfeImport.service');
+const notasResumo = require('../services/notasResumo.service');
 
 const { onlyDigits, cnpjRoot } = nfseAdn._private;
 
@@ -442,4 +443,43 @@ async function importXml(req, res) {
   res.json(await nfeImport.importFiles(req.user.accountingFirmId, files));
 }
 
-module.exports = { importXml, syncNfceNow, listNfce, downloadNfceXml, downloadNfceZip, getOfficeNfe, syncOfficeNfe, listClients, uploadCertificate, removeCertificate, syncNow, listDocuments, downloadXml, downloadZip, syncNfeNow, listNfe, downloadNfeXml, downloadNfeZip };
+// ---------- Visão única: resumo do mês e ZIP com tudo ----------
+
+async function summary(req, res) {
+  res.json(await notasResumo.resumoDoMes(req.user.accountingFirmId, req.query.mes));
+}
+
+function enviarZip(res, files, nome, faltando) {
+  if (faltando > 0) res.setHeader('X-Arquivos-Faltando', String(faltando));
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', `attachment; filename="${nome}"`);
+  res.send(nfseAdn.createZip(files));
+}
+
+async function downloadClientAllZip(req, res) {
+  const client = await findClient(req);
+  if (!notasResumo.monthRange(req.query.mes)) return res.status(400).json({ error: 'Informe o mês no formato AAAA-MM.' });
+  const { files, faltando } = await notasResumo.arquivosDoCliente(client, req.query.mes);
+  if (!files.length) return res.status(404).json({ error: 'Nenhuma nota desse cliente nesse mês.' });
+  const [year, month] = req.query.mes.split('-');
+  enviarZip(res, files, `Notas_${notasResumo.nomeSeguro(client.name).replace(/ /g, '_')}_${month}${year}.zip`, faltando);
+}
+
+// Um ZIP com todos os clientes do mês, uma pasta por cliente ("código - nome").
+async function downloadAllClientsZip(req, res) {
+  if (!notasResumo.monthRange(req.query.mes)) return res.status(400).json({ error: 'Informe o mês no formato AAAA-MM.' });
+  const clients = await prisma.client.findMany({ where: { ...firmWhere(req), active: true }, orderBy: { name: 'asc' } });
+  let files = [];
+  let faltando = 0;
+  for (const client of clients) {
+    const pasta = `${client.code ? `${client.code} - ` : ''}${notasResumo.nomeSeguro(client.name)}/`;
+    const result = await notasResumo.arquivosDoCliente(client, req.query.mes, { prefixo: pasta });
+    files = files.concat(result.files);
+    faltando += result.faltando;
+  }
+  if (!files.length) return res.status(404).json({ error: 'Nenhuma nota nesse mês.' });
+  const [year, month] = req.query.mes.split('-');
+  enviarZip(res, files, `Notas_todos_os_clientes_${month}${year}.zip`, faltando);
+}
+
+module.exports = { summary, downloadClientAllZip, downloadAllClientsZip, importXml, syncNfceNow, listNfce, downloadNfceXml, downloadNfceZip, getOfficeNfe, syncOfficeNfe, listClients, uploadCertificate, removeCertificate, syncNow, listDocuments, downloadXml, downloadZip, syncNfeNow, listNfe, downloadNfeXml, downloadNfeZip };

@@ -27,7 +27,7 @@ const app = express();
 app.set('trust proxy', 1);
 
 // Content-Disposition liberado para o navegador ler o nome dos arquivos baixados (ZIP de NFS-e).
-app.use(cors({ origin: process.env.FRONTEND_URL || '*', exposedHeaders: ['Content-Disposition'] }));
+app.use(cors({ origin: process.env.FRONTEND_URL || '*', exposedHeaders: ['Content-Disposition', 'X-Arquivos-Faltando', 'X-Nfse-Faltando'] }));
 app.use('/api/content', express.json({ limit: '2mb' }));
 app.use(express.json());
 app.use((req, res, next) => {

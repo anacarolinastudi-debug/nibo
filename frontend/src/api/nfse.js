@@ -48,6 +48,25 @@ export async function downloadNfseZip(clientId, params, clientName = '') {
   saveBlob(response, `NFSe_${safeName ? `${safeName}_` : ''}${month}${year}.zip`);
 }
 
+export function getNotasSummary(mes) {
+  return api.get('/nfse/summary', { params: { mes } }).then((res) => res.data);
+}
+
+export async function downloadClientAllZip(clientId, mes, clientName = '') {
+  const response = await api.get(`/nfse/clients/${clientId}/all-zip`, { params: { mes }, responseType: 'blob' });
+  const [year, month] = String(mes).split('-');
+  const safeName = clientName.normalize('NFD').replace(/[^\w ]/g, '').trim().replace(/\s+/g, '_').slice(0, 60);
+  saveBlob(response, `Notas_${safeName ? `${safeName}_` : ''}${month}${year}.zip`);
+  return Number(response.headers['x-arquivos-faltando'] || 0);
+}
+
+export async function downloadAllClientsZip(mes) {
+  const response = await api.get('/nfse/all-zip', { params: { mes }, responseType: 'blob', timeout: 300000 });
+  const [year, month] = String(mes).split('-');
+  saveBlob(response, `Notas_todos_os_clientes_${month}${year}.zip`);
+  return Number(response.headers['x-arquivos-faltando'] || 0);
+}
+
 // Envia um lote de XMLs (File/Blob com nome) para importação.
 export function importXmlBatch(files) {
   const form = new FormData();

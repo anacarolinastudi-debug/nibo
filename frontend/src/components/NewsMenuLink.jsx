@@ -11,6 +11,6 @@ export default function NewsMenuLink() {
   return <>
     <NavLink to="/atualizacoes" className={linkClass}><Newspaper aria-hidden="true" size={16} /> Atualizacoes</NavLink>
     <NavLink to="/estudos" className={linkClass}><GraduationCap aria-hidden="true" size={16} /> Estudos</NavLink>
-    <NavLink to="/xml-nfse" className={linkClass}><FileCode2 aria-hidden="true" size={16} /> XML de NFS-e</NavLink>
+    <NavLink to="/xml-nfse" className={linkClass}><FileCode2 aria-hidden="true" size={16} /> XML de notas</NavLink>
   </>;
 }

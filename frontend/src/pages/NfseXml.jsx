@@ -6,7 +6,7 @@ import FirmHeader from '../components/FirmHeader';
 import NiboRail from '../components/NiboRail';
 import ContentMenuLink from '../components/ContentMenuLink';
 import {
-  importXmlBatch, syncNfce, listNfceDocuments, downloadNfceXml, downloadNfceZip, getOfficeNfe, syncOfficeNfe, downloadNfeXml, downloadNfeZip, downloadNfseXml, downloadNfseZip, listNfeDocuments, syncNfe, listNfseClients, listNfseDocuments, removeClientCertificate, syncNfse, uploadClientCertificate,
+  getNotasSummary, downloadClientAllZip, downloadAllClientsZip, importXmlBatch, syncNfce, listNfceDocuments, downloadNfceXml, downloadNfceZip, getOfficeNfe, syncOfficeNfe, downloadNfeXml, downloadNfeZip, downloadNfseXml, downloadNfseZip, listNfeDocuments, syncNfe, listNfseClients, listNfseDocuments, removeClientCertificate, syncNfse, uploadClientCertificate,
 } from '../api/nfse';
 
 const TZ = 'America/Cuiaba';
@@ -44,6 +44,7 @@ function NfseHub() {
   const [nfeFor, setNfeFor] = useState(null);
   const [nfceFor, setNfceFor] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [view, setView] = useState('resumo');
   const [notice, setNotice] = useState('');
   const [office, setOffice] = useState(null);
 
@@ -125,9 +126,9 @@ function NfseHub() {
         <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>
             <Link to="/" className="mb-2 inline-block text-sm text-[#16829b] xl:hidden">Voltar para obrigacoes</Link>
-            <h1 className="text-2xl font-semibold">XML de NFS-e</h1>
+            <h1 className="text-2xl font-semibold">XML de notas fiscais</h1>
             <p className="mt-1 max-w-3xl text-sm text-[#68737a]">
-              Busca as NFS-e emitidas e recebidas de cada empresa direto no Ambiente de Dados Nacional, com o certificado digital da própria empresa. Roda sozinho todo dia às 5h e não pede captcha.
+              NFS-e, NF-e e NFC-e de cada cliente num lugar só. O que a SEFAZ e o Ambiente Nacional entregam chega sozinho todo dia às 5h, com o certificado da própria empresa; o resto entra pelo botão Importar XML.
             </p>
           </div>
           <div className="flex gap-2">
@@ -138,6 +139,13 @@ function NfseHub() {
 
         {notice && <p role="alert" className="mb-4 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{notice}</p>}
 
+        <div role="tablist" aria-label="Visões" className="mb-5 flex gap-6 border-b border-[#dfe5e8] text-sm">
+          {[['resumo', 'Resumo do mês'], ['empresas', 'Empresas e buscas']].map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={view === value} onClick={() => setView(value)} className={`-mb-px border-b-2 px-1 pb-2 ${view === value ? 'border-[#003f82] font-semibold' : 'border-transparent text-[#68737a]'}`}>{label}</button>)}
+        </div>
+
+        {view === 'resumo' && <MonthSummary />}
+
+        {view === 'empresas' && <>
         {office && <OfficeNfeCard office={office} onSync={handleOfficeSync} />}
 
         <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -170,6 +178,7 @@ function NfseHub() {
             </table>
           </div>
         )}
+        </>}
       </section>
     </main>
     {certFor && <CertificateDialog client={certFor} onClose={() => setCertFor(null)} onSaved={() => { setCertFor(null); load(); }} />}
@@ -380,6 +389,96 @@ function DocumentsDialog({ client, onClose }) {
       </div>
     </div>
   </Dialog>;
+}
+
+function Cell({ value, onlyQtd }) {
+  if (!value || (!value.qtd && !value.canceladas)) return <span className="text-[#c3cad0]">—</span>;
+  return <>
+    <b className="text-[#3f4548]">{value.qtd}</b>
+    {!onlyQtd && value.qtd > 0 && <span className="block text-xs text-[#78838a]">{money(value.valor)}</span>}
+    {value.canceladas > 0 && <span className="block text-xs text-red-600">{value.canceladas} cancelada(s)</span>}
+  </>;
+}
+
+function MonthSummary() {
+  const [mes, setMes] = useState(previousMonth());
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const [onlyWith, setOnlyWith] = useState(false);
+  const [baixando, setBaixando] = useState('');
+
+  useEffect(() => {
+    setLoading(true);
+    setError('');
+    getNotasSummary(mes).then(setData).catch((err) => setError(errorText(err, 'Não foi possível carregar o resumo.'))).finally(() => setLoading(false));
+  }, [mes]);
+
+  const linhas = (data?.clientes || []).filter((row) => (!onlyWith || row.total > 0) && `${row.nome} ${row.cnpj} ${row.codigo || ''}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const soma = (campo) => linhas.reduce((acc, row) => acc + row[campo].qtd, 0);
+
+  async function baixar(row) {
+    setBaixando(row ? row.clientId : 'todos');
+    setError('');
+    try {
+      const faltando = row ? await downloadClientAllZip(row.clientId, mes, row.nome) : await downloadAllClientsZip(mes);
+      if (faltando) setError(`${faltando} arquivo(s) não estão mais no armazenamento e ficaram fora do ZIP. Use "Baixar tudo de novo" na aba Empresas e buscas.`);
+    } catch (err) {
+      setError(err.response?.status === 404 ? 'Nenhuma nota nesse mês.' : 'Não foi possível gerar o ZIP.');
+    } finally {
+      setBaixando('');
+    }
+  }
+
+  return <section aria-label="Resumo do mês">
+    <div className="mb-4 flex flex-wrap items-end gap-3">
+      <label className="text-sm"><span className="mb-1 block text-xs font-medium">Mês</span><input type="month" value={mes} onChange={(event) => setMes(event.target.value)} className="rounded border border-[#d8dfe3] px-3 py-2" /></label>
+      <label className="relative block w-full max-w-xs">
+        <span className="sr-only">Buscar cliente</span>
+        <Search size={16} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9aa5ad]" />
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar cliente, CNPJ ou código" className="w-full rounded border border-[#d8dfe3] py-2 pl-9 pr-3 text-sm" />
+      </label>
+      <label className="flex items-center gap-2 text-sm text-[#68737a]"><input type="checkbox" checked={onlyWith} onChange={(event) => setOnlyWith(event.target.checked)} /> Só clientes com notas</label>
+      <button type="button" onClick={() => baixar(null)} disabled={baixando !== '' || !linhas.some((row) => row.total)} className="ml-auto inline-flex items-center gap-2 rounded bg-[#2693d2] px-4 py-2 text-sm text-white disabled:opacity-50"><FileArchive size={16} aria-hidden="true" /> {baixando === 'todos' ? 'Gerando ZIP…' : 'ZIP de todos os clientes'}</button>
+    </div>
+    {error && <p role="alert" className="mb-3 rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">{error}</p>}
+    {loading ? <p className="py-10 text-center text-[#78838a]">Carregando…</p> : (
+      <div className="overflow-x-auto rounded border border-[#dfe5e8]">
+        <table className="w-full min-w-[900px] text-left text-sm">
+          <thead className="bg-[#f3f3f3]">
+            <tr>
+              <th rowSpan={2} className="px-4 py-2 align-bottom">Cliente</th>
+              <th colSpan={2} className="border-l border-[#e2e7ea] px-4 pt-2 text-center">NFS-e</th>
+              <th colSpan={2} className="border-l border-[#e2e7ea] px-4 pt-2 text-center">NF-e</th>
+              <th rowSpan={2} className="border-l border-[#e2e7ea] px-4 py-2 align-bottom">NFC-e</th>
+              <th rowSpan={2} className="px-4 py-2"><span className="sr-only">ZIP</span></th>
+            </tr>
+            <tr className="text-xs text-[#68737a]">
+              <th className="border-l border-[#e2e7ea] px-4 pb-2 font-medium">Emitidas</th><th className="px-4 pb-2 font-medium">Recebidas</th>
+              <th className="border-l border-[#e2e7ea] px-4 pb-2 font-medium">Emitidas</th><th className="px-4 pb-2 font-medium">Recebidas</th>
+            </tr>
+          </thead>
+          <tbody>
+            {linhas.map((row) => <tr key={row.clientId} className="border-t border-[#dfe5e8] align-top">
+              <td className="px-4 py-3"><b>{row.codigo ? `${row.codigo} - ` : ''}{row.nome}</b><span className="block text-xs text-[#78838a]">{row.cnpj}{row.estado ? ` · ${row.estado}` : ''}</span></td>
+              <td className="border-l border-[#eef1f3] px-4 py-3"><Cell value={row.nfseEmitidas} /></td>
+              <td className="px-4 py-3"><Cell value={row.nfseRecebidas} /></td>
+              <td className="border-l border-[#eef1f3] px-4 py-3"><Cell value={row.nfeEmitidas} /></td>
+              <td className="px-4 py-3"><Cell value={row.nfeRecebidas} />{row.nfeResumos > 0 && <span className="block text-xs text-amber-700">+{row.nfeResumos} só em resumo</span>}</td>
+              <td className="border-l border-[#eef1f3] px-4 py-3"><Cell value={row.nfce} /></td>
+              <td className="px-4 py-3 text-right"><button type="button" onClick={() => baixar(row)} disabled={!row.total || baixando !== ''} aria-label={`Baixar ZIP de ${row.nome}`} className="inline-flex items-center gap-1 rounded border border-[#2693d2] px-2 py-1 text-xs text-[#16829b] disabled:opacity-40"><Download size={14} aria-hidden="true" /> {baixando === row.clientId ? 'Gerando…' : 'ZIP'}</button></td>
+            </tr>)}
+            {linhas.length === 0 && <tr><td colSpan={7} className="px-4 py-8 text-center text-[#78838a]">Nenhum cliente encontrado.</td></tr>}
+          </tbody>
+          {linhas.length > 0 && <tfoot className="border-t-2 border-[#dfe5e8] bg-[#fafbfc] text-sm">
+            <tr><td className="px-4 py-2 font-semibold">Total ({linhas.length} cliente(s))</td><td className="px-4 py-2">{soma('nfseEmitidas')}</td><td className="px-4 py-2">{soma('nfseRecebidas')}</td><td className="px-4 py-2">{soma('nfeEmitidas')}</td><td className="px-4 py-2">{soma('nfeRecebidas')}</td><td className="px-4 py-2">{soma('nfce')}</td><td /></tr>
+          </tfoot>}
+        </table>
+      </div>
+    )}
+    <p className="mt-3 text-xs text-[#78838a]">O ZIP separa as pastas NFS-e, NF-e e NFC-e, cada uma em Emitidas, Recebidas, Canceladas e Eventos. No ZIP de todos os clientes, cada cliente fica numa pasta "código - nome". Notas canceladas não entram nos valores.</p>
+  </section>;
 }
 
 function OfficeNfeCard({ office, onSync }) {
