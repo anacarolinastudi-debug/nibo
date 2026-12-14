@@ -18,6 +18,7 @@ import Settings from './pages/Settings';
 import ContentStudio from './pages/ContentStudio';
 import Updates from './pages/Updates';
 import ProLaboreCalculator from './pages/ProLaboreCalculator';
+import PricingCalculator from './pages/PricingCalculator';
 import Studies from './pages/Studies';
 import NfseXml from './pages/NfseXml';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -26,6 +27,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/calculadora-pro-labore" element={<ProLaboreCalculator />} />
+      <Route path="/calculadora-precificacao" element={<PricingCalculator />} />
       <Route path="/login" element={<Login />} />
       <Route path="/registrar" element={<Register />} />
       <Route path="/" element={<ProtectedRoute><Obligations /></ProtectedRoute>} />

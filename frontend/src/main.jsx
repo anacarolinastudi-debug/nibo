@@ -5,9 +5,11 @@ import App from './App.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import './index.css';
 
+const PUBLIC_PATHS = ['/calculadora-pro-labore', '/calculadora-precificacao'];
+
 function SessionBoundary() {
   const { pathname } = useLocation();
-  if (pathname.replace(/\/+$/, '').toLowerCase() === '/calculadora-pro-labore') return <App />;
+  if (PUBLIC_PATHS.includes(pathname.replace(/\/+$/, '').toLowerCase())) return <App />;
   return <AuthProvider><App /></AuthProvider>;
 }
 

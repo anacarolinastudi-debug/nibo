@@ -75,6 +75,7 @@ app.use('/api/updates', require('./routes/updates.routes'));
 app.use('/api/study', require('./routes/study.routes'));
 app.use('/api/nfse', require('./routes/nfse.routes'));
 app.use('/api/contracts', require('./routes/contracts.routes'));
+app.use('/api/public', require('./routes/public.routes').createPublicRouter());
 
 // Precisa ser o último middleware
 app.use(errorHandler);
