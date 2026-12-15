@@ -139,3 +139,20 @@ test('lote JSON-RPC responde cada pedido', async () => {
   const body = await res.json();
   assert.deepEqual(body.map((r) => r.id), ['a', 'b']);
 });
+
+test('aceita a chave sem "Bearer", com "bearer" minúsculo ou em X-API-Key, e registra recusas', async () => {
+  const { recusas } = require('../src/mcp/server');
+  const corpo = JSON.stringify({ jsonrpc: '2.0', id: 900, method: 'tools/list' });
+  const enviar = (headers) => fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: corpo });
+  assert.equal((await enviar({ Authorization: LEITURA })).status, 200);
+  assert.equal((await enviar({ Authorization: `bearer ${LEITURA}` })).status, 200);
+  assert.equal((await enviar({ 'X-API-Key': LEITURA })).status, 200);
+  assert.equal((await enviar({ Authorization: `Token ${LEITURA.slice(3)}` })).status, 401);
+  assert.equal((await fetch(base)).status, 405);
+  assert.equal((await fetch(`${base}/sse`)).status, 404);
+  const [ultima, , antepenultima] = recusas();
+  assert.equal(ultima.caminho, '/mcp/sse');
+  assert.equal(antepenultima.status, 401);
+  assert.match(antepenultima.autorizacao, /^Token outro valor/);
+  assert.ok(!JSON.stringify(recusas()).includes(LEITURA.slice(3)), 'não guarda a chave');
+});

@@ -77,6 +77,14 @@ export default function McpIntegrationsTab() {
         <dd>Cabeçalho <code className="rounded bg-white px-1">Authorization: Bearer SUA_CHAVE</code> (no n8n: "Bearer Auth")</dd>
       </dl>
       <details className="mt-3">
+        <summary className="cursor-pointer text-[#16829b]">IAs que criam o conector conversando (Muse da Meta, Manus e similares)</summary>
+        <div className="mt-2 rounded bg-white p-3 text-xs leading-5">
+          <p>Peça à IA, com estas palavras:</p>
+          <p className="mt-1 select-all rounded bg-[#f4f7fb] p-2">Crie um conector para um servidor MCP remoto. Transporte: Streamable HTTP (POST JSON-RPC). Endereço: {MCP_URL}. Autenticação: bearer token, enviado no cabeçalho Authorization como "Bearer CHAVE". Depois rode initialize e tools/list e me mostre as ferramentas.</p>
+          <p className="mt-1">Quando ela pedir a chave, cole só na janela segura de credenciais da própria IA, nunca no meio da conversa.</p>
+        </div>
+      </details>
+      <details className="mt-3">
         <summary className="cursor-pointer text-[#16829b]">Exemplo de configuração em arquivo (Cursor, Claude Code e similares)</summary>
         <div className="mt-2 flex items-start gap-2"><pre className="flex-1 overflow-x-auto rounded bg-white p-3 text-xs">{exemplo}</pre><CopyButton text={exemplo} /></div>
       </details>

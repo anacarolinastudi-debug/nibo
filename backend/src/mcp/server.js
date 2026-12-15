@@ -16,15 +16,53 @@ const LIMITE_POR_MINUTO = 120;
 // ---------- Autenticação ----------
 
 const uso = new Map(); // limite simples por chave
+
+// Diagnóstico: últimas chamadas recusadas (sem valores de cabeçalhos nem chaves),
+// para descobrir o que uma IA está enviando quando a conexão não funciona.
+const recusas = [];
+function formatoAutorizacao(req) {
+  const auth = String(req.headers.authorization || '').trim();
+  if (!auth) return req.headers['x-api-key'] ? 'x-api-key' : 'ausente';
+  const [esquema, resto] = auth.includes(' ') ? [auth.slice(0, auth.indexOf(' ')), auth.slice(auth.indexOf(' ') + 1).trim()] : ['', auth];
+  const valor = resto.startsWith('yk_') ? `yk_… (${resto.length} caracteres)` : `outro valor (${resto.length} caracteres)`;
+  return esquema ? `${esquema} ${valor}` : `sem esquema, ${valor}`;
+}
+function registrarRecusa(req, status, motivo) {
+  recusas.unshift({
+    quando: new Date().toISOString(),
+    metodo: req.method,
+    caminho: req.originalUrl.split('?')[0],
+    status,
+    motivo,
+    autorizacao: formatoAutorizacao(req),
+    contentType: req.headers['content-type'] || null,
+    accept: req.headers.accept || null,
+    userAgent: String(req.headers['user-agent'] || '').slice(0, 120) || null,
+    cabecalhos: Object.keys(req.headers).filter((nome) => !/cookie/i.test(nome)).sort(),
+  });
+  recusas.length = Math.min(recusas.length, 30);
+}
+
+// Aceita "Authorization: Bearer yk_..." (qualquer caixa), a chave sozinha no
+// Authorization ou o cabeçalho X-API-Key. A chave sempre é conferida pelo hash.
+function extrairChave(req) {
+  const auth = String(req.headers.authorization || '').trim();
+  const semEsquema = auth.replace(/^bearer\s+/i, '').trim();
+  if (semEsquema.startsWith('yk_')) return semEsquema;
+  const apiKey = String(req.headers['x-api-key'] || '').trim();
+  return apiKey.startsWith('yk_') ? apiKey : '';
+}
+
 async function autenticar(req, res, next) {
-  const header = String(req.headers.authorization || '');
-  const key = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-  if (!key.startsWith('yk_')) {
+  const key = extrairChave(req);
+  if (!key) {
+    registrarRecusa(req, 401, 'sem chave yk_ no Authorization nem no X-API-Key');
     res.set('WWW-Authenticate', 'Bearer realm="young-contabil"');
     return res.status(401).json({ error: 'Envie a chave de acesso no cabeçalho Authorization: Bearer yk_...' });
   }
   const row = await prisma.apiKey.findUnique({ where: { keyHash: hashKey(key) }, include: { user: { select: { id: true, active: true, role: true, accountingFirmId: true } } } });
   if (!row || row.revokedAt || !row.user?.active || !['ADMIN', 'ACCOUNTANT'].includes(row.user.role) || row.user.accountingFirmId !== row.accountingFirmId) {
+    registrarRecusa(req, 401, !row ? 'chave não encontrada (digitada errada ou incompleta)' : 'chave revogada ou usuário inativo');
     return res.status(401).json({ error: 'Chave de acesso inválida ou revogada.' });
   }
   const agora = Date.now();
@@ -113,10 +151,21 @@ router.post('/', autenticar, async (req, res) => {
   return resposta ? res.json(resposta) : res.status(202).end();
 });
 // Sem sessão nem fluxo de eventos: GET e DELETE não são usados.
-router.all('/', (req, res) => res.set('Allow', 'POST').status(405).json({ error: 'Use POST com mensagens JSON-RPC.' }));
+router.all('/', (req, res) => {
+  registrarRecusa(req, 405, `método ${req.method} não usado (só POST)`);
+  res.set('Allow', 'POST').status(405).json({ error: 'Use POST com mensagens JSON-RPC.' });
+});
+router.use((req, res, next) => {
+  if (req.path === '/' ) return next();
+  registrarRecusa(req, 404, 'endereço diferente de /mcp');
+  return res.status(404).json({ error: 'O servidor MCP fica em /mcp (POST).' });
+});
 router.use((err, req, res, next) => {
-  if (err?.type === 'entity.parse.failed') return res.status(400).json(erro(null, -32700, 'JSON inválido.'));
+  if (err?.type === 'entity.parse.failed') {
+    registrarRecusa(req, 400, 'corpo não é JSON válido');
+    return res.status(400).json(erro(null, -32700, 'JSON inválido.'));
+  }
   return next(err);
 });
 
-module.exports = { router, _private: { tratar, listaFerramentas } };
+module.exports = { router, recusas: () => recusas.slice(), _private: { tratar, listaFerramentas, extrairChave } };
