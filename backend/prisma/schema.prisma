@@ -43,6 +43,11 @@ model AccountingFirm {
   certificateValidUntil          DateTime?
   certificateUploadedAt          DateTime?
 
+  // Itens do menu liberados para esta empresa (lista de chaves de src/lib/modules.js).
+  // null = todos. canManageFirms = pode cadastrar outras empresas e escolher os acessos delas.
+  modules        Json?
+  canManageFirms Boolean @default(false)
+
   // NF-e emitidas pelos clientes que informam o CNPJ do escritório no autXML,
   // baixadas pela Distribuição de DF-e com o certificado do escritório.
   officeNfeLastNsu        BigInt    @default(0)
@@ -137,6 +142,10 @@ model User {
 
   accountingFirmId String
   accountingFirm   AccountingFirm @relation(fields: [accountingFirmId], references: [id])
+
+  // Itens do menu desta pessoa (dentro dos liberados para a empresa). null = todos os da empresa.
+  // Administradores sempre têm todos os itens da empresa.
+  modules Json?
 
   // Preenchido apenas quando role = CLIENT (usuário do portal vinculado a 1 empresa)
   clientId String?

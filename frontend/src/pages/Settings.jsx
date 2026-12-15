@@ -12,6 +12,9 @@ import {
 import api from '../api/client';
 import { ContractSettingsSection } from '../components/ContractsTab';
 import McpIntegrationsTab from '../components/McpIntegrationsTab';
+import { FirmsTab, ModuleCheckboxes, UserAccessModal } from '../components/AccessControls';
+import { useAuth } from '../context/AuthContext';
+import { MODULES, userModules } from '../lib/modules';
 import FirmHeader from '../components/FirmHeader';
 import NiboRail from '../components/NiboRail';
 import ContentMenuLink from '../components/ContentMenuLink';
@@ -335,6 +338,9 @@ function NewUserModal({ onClose, onCreated }) {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('ADMIN');
   const [saving, setSaving] = useState(false);
+  const { user: me } = useAuth();
+  const available = userModules(me);
+  const [modules, setModules] = useState(available);
 
   async function handleSave() {
     if (!name.trim() || !email.trim() || password.length < 6) {
@@ -343,7 +349,7 @@ function NewUserModal({ onClose, onCreated }) {
     }
     setSaving(true);
     try {
-      await api.post('/users', { name, email, password, role: role === 'ADMIN' ? 'ADMIN' : 'ACCOUNTANT' });
+      await api.post('/users', { name, email, password, role: role === 'ADMIN' ? 'ADMIN' : 'ACCOUNTANT', ...(role === 'ACCOUNTANT' ? { modules } : {}) });
       onCreated();
     } catch (error) {
       window.alert(error.response?.data?.error || 'Não foi possível criar o usuário.');
@@ -370,6 +376,9 @@ function NewUserModal({ onClose, onCreated }) {
             <label className="flex items-center gap-2"><input type="radio" checked={role === 'ADMIN'} onChange={() => setRole('ADMIN')} /> Administrador</label>
             <label className="flex items-center gap-2"><input type="radio" checked={role === 'ACCOUNTANT'} onChange={() => setRole('ACCOUNTANT')} /> Personalizado</label>
           </div>
+          {role === 'ADMIN'
+            ? <p className="mt-2 text-xs text-[#68737a]">Administrador acessa todos os itens liberados para a empresa e gerencia a equipe.</p>
+            : <div className="mt-3 rounded border border-[#dfe5e8] p-3"><p className="mb-2 text-xs font-semibold">O que essa pessoa pode acessar</p><ModuleCheckboxes value={modules} onChange={setModules} available={available} /></div>}
         </div>
         <div className="flex justify-end gap-3">
           <button onClick={onClose} className="px-4 py-2 text-[#16829b]">Cancelar</button>
@@ -385,6 +394,15 @@ function EquipeTab() {
   const [resetRequests, setResetRequests] = useState([]);
   const [query, setQuery] = useState('');
   const [showModal, setShowModal] = useState(false);
+  const [editingAccess, setEditingAccess] = useState(null);
+  const { user: me } = useAuth();
+  const available = userModules(me);
+  const accessSummary = (u) => {
+    if (u.role === 'ADMIN') return 'Todos os itens da empresa';
+    if (u.role === 'CLIENT') return 'Portal do cliente';
+    const list = Array.isArray(u.modules) ? u.modules.filter((k) => available.includes(k)) : available;
+    return list.length === available.length ? 'Todos os itens da empresa' : list.map((k) => MODULES.find((m) => m.key === k)?.label).join(', ') || 'Nenhum item';
+  };
 
   function load() {
     api.get('/users').then(({ data }) => setUsers(data));
@@ -463,6 +481,7 @@ function EquipeTab() {
             <tr>
               <th className="px-4 py-3">Nome</th>
               <th className="px-4 py-3">E-mail</th>
+              <th className="px-4 py-3">Acessos</th>
               <th className="px-4 py-3"></th>
             </tr>
           </thead>
@@ -471,6 +490,10 @@ function EquipeTab() {
               <tr key={user.id} className="border-t border-[#dfe5e8]">
                 <td className="px-4 py-3 font-medium">{user.name}</td>
                 <td className="px-4 py-3">{user.email}</td>
+                <td className="px-4 py-3 text-xs text-[#68737a]">
+                  {accessSummary(user)}
+                  {user.role === 'ACCOUNTANT' && <button type="button" onClick={() => setEditingAccess(user)} className="ml-2 text-[#16829b] hover:underline">Editar</button>}
+                </td>
                 <td className="px-4 py-3 text-right">
                   <span className="rounded bg-[#f0f3f5] px-2 py-0.5 text-xs text-[#68737a]">{roleLabels[user.role] || user.role}</span>
                 </td>
@@ -481,6 +504,7 @@ function EquipeTab() {
         {filtered.length === 0 && <p className="py-8 text-center text-[#9aa5ad]">Nenhum usuário encontrado.</p>}
       </div>
       {showModal && <NewUserModal onClose={() => setShowModal(false)} onCreated={() => { setShowModal(false); load(); }} />}
+      {editingAccess && <UserAccessModal user={editingAccess} available={available} onClose={() => setEditingAccess(null)} onSaved={() => { setEditingAccess(null); load(); }} />}
     </div>
   );
 }
@@ -853,6 +877,8 @@ function PlaceholderTab({ name }) {
 
 export default function Settings() {
   const [tab, setTab] = useState('Escritório');
+  const { user } = useAuth();
+  const tabs = user?.canManageFirms && user?.role === 'ADMIN' ? [...TABS, 'Empresas'] : TABS;
 
   return (
     <div className="nibo-ui min-h-screen bg-white text-[#3f4548]">
@@ -862,7 +888,7 @@ export default function Settings() {
         <FirmHeader />
         <div className="flex h-[45px] items-end gap-10 border-b border-[#dfe5e8] px-5 text-sm">
           <span className="pb-3 font-semibold">Configurações</span>
-          {TABS.map((item) => (
+          {tabs.map((item) => (
             <button key={item} onClick={() => setTab(item)} className={`h-full border-b-2 px-1 ${tab === item ? 'border-[#003f82] font-semibold text-[#202427]' : 'border-transparent text-[#666]'}`}>
               {item}
             </button>
@@ -873,7 +899,8 @@ export default function Settings() {
         {tab === 'Departamentos' && <DepartamentosTab />}
         {tab === 'Responsabilidades' && <ResponsabilidadesTab />}
         {tab === 'Integrações (MCP)' && <McpIntegrationsTab />}
-        {!['Escritório', 'Equipe', 'Departamentos', 'Responsabilidades', 'Integrações (MCP)'].includes(tab) && <PlaceholderTab name={tab} />}
+        {tab === 'Empresas' && <FirmsTab />}
+        {!['Escritório', 'Equipe', 'Departamentos', 'Responsabilidades', 'Integrações (MCP)', 'Empresas'].includes(tab) && <PlaceholderTab name={tab} />}
       </main>
     </div>
   );

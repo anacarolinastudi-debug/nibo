@@ -1,6 +1,8 @@
 const bcrypt = require('bcryptjs');
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
+const { Prisma } = require('@prisma/client');
+const { normalizeModules, clearAccessCache } = require('../lib/modules');
 
 const userSchema = z.object({
   name: z.string().min(2, 'Nome é obrigatório.'),
@@ -8,13 +10,15 @@ const userSchema = z.object({
   password: z.string().min(6, 'A senha precisa ter ao menos 6 caracteres.'),
   role: z.enum(['ADMIN', 'ACCOUNTANT', 'CLIENT']),
   clientId: z.string().uuid().optional().nullable(),
+  // Itens do menu da pessoa; null = todos os da empresa (administradores sempre têm todos).
+  modules: z.array(z.string()).max(50).nullable().optional(),
 });
 
 // Lista os usuários do escritório logado (colaboradores + usuários de portal).
 async function list(req, res) {
   const users = await prisma.user.findMany({
     where: { accountingFirmId: req.user.accountingFirmId },
-    select: { id: true, name: true, email: true, role: true, active: true, clientId: true, createdAt: true },
+    select: { id: true, name: true, email: true, role: true, active: true, clientId: true, createdAt: true, modules: true },
     orderBy: { name: 'asc' },
   });
   res.json(users);
@@ -37,6 +41,7 @@ async function create(req, res) {
       role: data.role,
       clientId: data.role === 'CLIENT' ? data.clientId : null,
       accountingFirmId: req.user.accountingFirmId,
+      modules: data.role === 'ACCOUNTANT' && data.modules ? normalizeModules(data.modules) : undefined,
     },
   });
 
@@ -51,6 +56,8 @@ async function update(req, res) {
 
   const updateData = { ...data };
   delete updateData.password;
+  if ('modules' in data) updateData.modules = data.modules === null ? Prisma.DbNull : normalizeModules(data.modules);
+  clearAccessCache();
   if (data.password) {
     updateData.passwordHash = await bcrypt.hash(data.password, 10);
   }
@@ -64,6 +71,7 @@ async function deactivate(req, res) {
   if (!existing) return res.status(404).json({ error: 'Usuário não encontrado.' });
 
   await prisma.user.update({ where: { id: req.params.id }, data: { active: false } });
+  clearAccessCache();
   res.status(204).send();
 }
 

@@ -3,6 +3,7 @@ const { z } = require('zod');
 const prisma = require('../lib/prisma');
 const { generateToken } = require('../utils/jwt');
 const { seedCatalogForFirm } = require('../services/obligationCatalog.service');
+const { accessFor } = require('../lib/modules');
 
 // Cadastro inicial: cria o escritório de contabilidade + o primeiro usuário admin.
 // É o equivalente a "criar minha conta" no Nibo.
@@ -96,9 +97,10 @@ async function login(req, res) {
     clientId: user.clientId,
   });
 
+  const access = await accessFor(user.id);
   res.json({
     token,
-    user: { id: user.id, name: user.name, email: user.email, role: user.role, clientId: user.clientId },
+    user: { id: user.id, name: user.name, email: user.email, role: user.role, clientId: user.clientId, modules: access?.modules || [], canManageFirms: Boolean(access?.canManageFirms) },
   });
 }
 
@@ -137,7 +139,8 @@ async function me(req, res) {
     where: { id: req.user.sub },
     select: { id: true, name: true, email: true, role: true, clientId: true, accountingFirmId: true },
   });
-  res.json(user);
+  const access = user ? await accessFor(user.id) : null;
+  res.json(user && { ...user, modules: access?.modules || [], canManageFirms: Boolean(access?.canManageFirms) });
 }
 
 module.exports = { registerFirm, login, requestPasswordReset, me };
