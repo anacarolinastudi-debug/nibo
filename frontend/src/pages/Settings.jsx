@@ -11,12 +11,13 @@ import {
 } from '../api/departments';
 import api from '../api/client';
 import { ContractSettingsSection } from '../components/ContractsTab';
+import McpIntegrationsTab from '../components/McpIntegrationsTab';
 import FirmHeader from '../components/FirmHeader';
 import NiboRail from '../components/NiboRail';
 import ContentMenuLink from '../components/ContentMenuLink';
 import SideMenuSection from '../components/SideMenuSection';
 
-const TABS = ['Atalhos', 'Escritório', 'Equipe', 'Departamentos', 'Responsabilidades'];
+const TABS = ['Atalhos', 'Escritório', 'Equipe', 'Departamentos', 'Responsabilidades', 'Integrações (MCP)'];
 const apiOrigin = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/api\/?$/, '');
 
 function assetUrl(url) {
@@ -871,7 +872,8 @@ export default function Settings() {
         {tab === 'Equipe' && <EquipeTab />}
         {tab === 'Departamentos' && <DepartamentosTab />}
         {tab === 'Responsabilidades' && <ResponsabilidadesTab />}
-        {!['Escritório', 'Equipe', 'Departamentos', 'Responsabilidades'].includes(tab) && <PlaceholderTab name={tab} />}
+        {tab === 'Integrações (MCP)' && <McpIntegrationsTab />}
+        {!['Escritório', 'Equipe', 'Departamentos', 'Responsabilidades', 'Integrações (MCP)'].includes(tab) && <PlaceholderTab name={tab} />}
       </main>
     </div>
   );

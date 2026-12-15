@@ -159,6 +159,7 @@ model User {
 
   @@index([accountingFirmId])
   @@map("users")
+  apiKeys ApiKey[]
 }
 
 model NewsSource {
@@ -1382,4 +1383,23 @@ model NfceDocument {
   @@index([accountingFirmId])
   @@index([clientId, dataEmissao])
   @@map("nfce_documents")
+}
+
+// Chave de acesso de uma IA ou automação ao servidor MCP (/mcp). Só o hash SHA-256
+// fica guardado; a chave aparece uma única vez, ao ser criada.
+model ApiKey {
+  id               String    @id @default(uuid())
+  accountingFirmId String
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name             String
+  prefix           String
+  keyHash          String    @unique
+  canWrite         Boolean   @default(false)
+  lastUsedAt       DateTime?
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([accountingFirmId])
+  @@map("api_keys")
 }
