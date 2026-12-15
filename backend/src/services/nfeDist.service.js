@@ -20,6 +20,20 @@ const prisma = require('../lib/prisma');
 const certCrypto = require('../utils/certCrypto');
 const fileStorage = require('./fileStorage.service');
 const { assertPermanentStorage } = require('./nfseAdn.service');
+const fs = require('node:fs');
+const path = require('node:path');
+const tls = require('node:tls');
+
+// O servidor de eventos da SEFAZ (www.nfe.fazenda.gov.br) usa certificado Let's Encrypt
+// da cadeia nova (YR2 <- Root YR) e não envia o "Root YR" assinado pela ISRG Root X1.
+// Somamos esse certificado (assinado pela ISRG Root X1, que já é confiável) e a raiz
+// ICP-Brasil v10 às raízes padrão, só nas chamadas à SEFAZ.
+const CERTS_DIR = path.join(__dirname, '..', 'certs');
+const TRUSTED_CA = [
+  ...tls.rootCertificates,
+  fs.readFileSync(path.join(CERTS_DIR, 'lets-encrypt-root-yr-cross.pem'), 'utf8'),
+  fs.readFileSync(path.join(CERTS_DIR, 'icp-brasil-raiz-v10.pem'), 'utf8'),
+];
 
 const DIST_URL = process.env.NFE_DIST_URL || 'https://www1.nfe.fazenda.gov.br/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx';
 const EVENTO_URL = process.env.NFE_EVENTO_URL || 'https://www.nfe.fazenda.gov.br/NFeRecepcaoEvento4/NFeRecepcaoEvento4.asmx';
@@ -73,6 +87,7 @@ function postSoap(url, action, xml, { pfx, passphrase }) {
       method: 'POST',
       pfx,
       passphrase,
+      ca: TRUSTED_CA,
       timeout: 60000,
       headers: {
         'Content-Type': `application/soap+xml; charset=utf-8; action="${action}"`,
