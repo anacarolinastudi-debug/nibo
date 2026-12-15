@@ -210,8 +210,10 @@ footer { margin-top: 32px; font-size: 13px; color: var(--muted); }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 /* ============ DADOS-INICIO (editado pela revisão diária) ============ */
-const ATUALIZADO_EM = "2026-12-11";
+const ATUALIZADO_EM = "2026-12-15";
 const UPDATES = [
+  { d: "2026-12-14", t: "Ato Conjunto RFB/CGIBS nº 12 (de 09/12/2026) junta num só texto as regras de emissão, substituição, cancelamento e eventos de 18 documentos fiscais eletrônicos (NF-e, NFC-e, NFS-e, CT-e, MDF-e, BP-e e outros). Não muda alíquota nem base de cálculo. Vale desde a publicação, mas os novos prazos de cancelamento de nove modelos só valem a partir de 01/01/2028. Fontes: Fenacon (15/12/2026) e texto do ato no site do CGIBS." },
+  { d: "2026-12-11", t: "Publicada no DOU a Resolução do Senado nº 61/2026: alíquota de referência da CBS de 10,5% para 2027 (padrão de 10,4% com o desconto do teste do IBS) e redutor de 39,7% nas compras públicas (fora Simples/MEI e estatais). Segue no STF a ADI 8053, que pede o adiamento da cobrança; sem decisão até esta revisão. Fontes: Contadores.cnt.br/IOB (14/12/2026) e Telesíntese." },
   { d: "2026-12-09", t: "Decidido: o Plenário do Senado aprovou 10,5% como alíquota de referência da CBS para 2027 (o TCU tinha calculado 11,3%). Com o desconto de 0,1 ponto do teste do IBS, a alíquota padrão de 2027 fica em 10,4%. É resolução do Senado: não passa pela Câmara nem por sanção e vale a partir de 01/01/2027. Fontes: Agência Senado (09/12/2026) e Contábeis (10/12/2026)." },
   { d: "2026-12-09", t: "A Comissão de Assuntos Econômicos do Senado aprovou 10,5% como alíquota de referência da CBS para 2027 (o TCU tinha calculado 11,3%). Com o desconto de 0,1 ponto do teste do IBS, a CBS de 2027 fica em torno de 10,4%. Ainda falta o Plenário do Senado; se não aprovar até 22/12, vale o número do TCU. Fonte: Agência Senado (09/12/2026)." },
   { d: "2026-12-07", t: "Ato Conjunto RFB/CGIBS nº 10 (DOU de 07/12) permite pagar IBS e CBS das compras internacionais por remessa (Regime de Tributação Simplificada) em até 21 dias: correio ou courier certificado OEA. Fontes: LegisWeb/DOU e Contadores.cnt.br (09/12/2026)." },
@@ -222,12 +224,12 @@ const UPDATES = [
   { d: "2026-12-04", t: "A Comissão de Assuntos Econômicos do Senado marcou para 08/12 a análise da alíquota de referência da CBS para 2027 (11,3% calculado pelo TCU). O resultado ainda não tinha sido publicado nesta revisão; o Senado tem até 15/12. Fonte: Agência Senado." },
   { d: "2026-12-02", t: "Receita e Comitê Gestor regulamentaram o Programa Nacional de Conformidade para 2027: a entrada é automática e quem agir de boa-fé, diante de dúvida relevante e cumprindo as condições, não é multado nas obrigações acessórias. Fonte: Receita Federal (02/12/2026)." },
   { d: "2026-12-02", t: "Decreto 13.194 e Resolução CGIBS nº 23 (ambos de 02/12/2026) ajustam os regulamentos da CBS e do IBS: regras para substituir documento fiscal emitido com erro, ajustes no setor imobiliário e controle do crédito presumido sobre o estoque inicial (memória de cálculo). A Receita diz que não cria tributo. Fonte: notícia oficial da Receita Federal (gov.br/receitafederal, 02/12/2026)." },
-  { d: "2026-11-17", t: "O TCU calculou em 11,3% a alíquota de referência da CBS para 2027 e mandou ao Senado, que deve decidir até 15/12/2026. Se o Senado não decidir, vale o número do TCU. Hoje (17/11) o ministro da Fazenda foi à CAE explicar o cálculo; o governo diz que não vai adiar a reforma." },
-  { d: "2026-11-16", t: "CGIBS aprovou ajustes ao regulamento do IBS (três artigos do setor financeiro) e prorrogou a DeRE (declaração de regimes específicos): a 2ª entrega passa para 15/12/2026 e a 3ª segue em 01/01/2027. NFGás e NFAg passam para 01/01/2027; NF-e ABI, BP-e e NF-e do Simples para 01/03/2027. Fonte: LegisWeb (13/11) e portal Senior (16/11); confira no site do CGIBS." },
 ];
 
 const YT = id => "https://www.youtube.com/watch?v=" + id;
 const R = {
+  ato12:   { t: "NOTÍCIA", l: "Ato Conjunto 12: regras de 18 documentos fiscais", u: "https://fenacon.org.br/noticias/reforma-tributaria-publicacao-detalha-emissao-e-procedimentos-de-documentos-fiscais-eletronicos/", d: "Fenacon, 15/12/2026: emissão, cancelamento e eventos" },
+  res61:   { t: "NOTÍCIA", l: "Resolução do Senado 61/2026: CBS de 10,5%", u: "https://www.contadores.cnt.br/noticias/tecnicas/2026/12/14/reforma-tributaria-resolucao-fixa-aliquota-da-cbs-em-10-5.html", d: "IOB/Contadores, 14/12/2026: alíquota e redutor de compras públicas" },
   plencbs: { t: "NOTÍCIA", l: "Plenário aprova CBS de 10,5% para 2027", u: "https://www12.senado.leg.br/noticias/senado-agora/2026/12/09/aliquota-da-cbs-para-2027-aprovada", d: "Agência Senado, 09/12/2026: decisão final do Senado" },
   caeok:   { t: "NOTÍCIA", l: "CAE aprova CBS de 10,5% para 2027", u: "https://www12.senado.leg.br/noticias/materias/2026/12/09/comissao-do-senado-aprova-contribuicao-sobre-bens-e-servicos-de-10-5-para-2027", d: "Agência Senado, 09/12/2026: falta o Plenário; prazo até 22/12" },
   caeadia: { t: "NOTÍCIA", l: "CAE adia análise da CBS para 09/12", u: "https://www12.senado.leg.br/noticias/materias/2026/12/08/reforma-tributaria-cae-adia-analise-da-aliquota-da-cbs-para-quarta", d: "Agência Senado, 08/12/2026" },
@@ -314,13 +316,13 @@ const WEEKS = [
 
   { n: 2, start: "2026-11-23", title: "Nota fiscal de produtos: NF-e e NFC-e",
     vig: { s: "on", l: "Em vigor desde 03/08/2026" },
-    past: "NT 2025.002 e o novo leiaute do XML (2025)", cur: "Grupo IBS/CBS obrigatório no regime regular; NT 2025.002 v1.60 (1ª etapa) e NTs 2026.005, 2026.006 e 2026.008 em produção em 14/12/2026",
-    fiscal: "O que muda no XML, quais campos são novos e o que acontece se a nota sair sem eles. É a rotina que já está valendo. Antes de 14/12/2026, confirme se o emissor do cliente foi atualizado para não ter nota rejeitada.",
+    past: "NT 2025.002 e o novo leiaute do XML (2025)", cur: "Grupo IBS/CBS obrigatório no regime regular; NT 2025.002 v1.60 (1ª etapa) e NTs 2026.005, 2026.006 e 2026.008 em produção desde 14/12/2026; regras de emissão e cancelamento consolidadas no Ato Conjunto RFB/CGIBS nº 12/2026",
+    fiscal: "O que muda no XML, quais campos são novos e o que acontece se a nota sair sem eles. É a rotina que já está valendo. A 1ª etapa entrou em produção em 14/12/2026: confirme se o emissor do cliente foi atualizado para não ter nota rejeitada.",
     days: [
       ["past", "Ler o resumo do que muda nas notas fiscais em 2026", [R.migalhas]],
       ["past", "Ler o guia dos novos campos da NF-e: grupos IBS, CBS e IS", [R.nfecampos]],
       ["cur", "Assistir à primeira metade da aula 5 (obrigações acessórias)", [R.a5]],
-      ["cur", "Terminar a aula 5 e ver os avisos da NT 2025.002 no portal", [R.a5, R.nfe, R.nt160, R.rfbmods]],
+      ["cur", "Terminar a aula 5 e ver os avisos da NT 2025.002 no portal", [R.a5, R.nfe, R.nt160, R.ato12, R.rfbmods]],
       ["bridge", "Abrir o XML de uma NF-e de cliente e achar o grupo IBS/CBS. Depois, provinha", []] ],
     quiz: [
       ["Qual nota técnica traz o leiaute de IBS, CBS e IS na NF-e e NFC-e?", ["NT 2019.001", "NT 2025.002", "NT 2023.004", "Não há nota técnica"], 1, "A NT 2025.002 define os grupos novos no XML da NF-e e da NFC-e."],
@@ -354,7 +356,7 @@ const WEEKS = [
       ["past", "Ler na página da NFS-e Nacional como o padrão nacional funciona", [R.nfse]],
       ["past", "Rever na LC 214 o local da operação para serviços (destino)", [R.lc214]],
       ["cur", "Ler a documentação da reforma na NFS-e", [R.nfsertc]],
-      ["cur", "Ler o cronograma atualizado e as regras de preenchimento", [R.nfsenovo, R.nfseato, R.nfse009]],
+      ["cur", "Ler o cronograma atualizado e as regras de preenchimento", [R.nfsenovo, R.nfseato, R.nfse009, R.ato12]],
       ["bridge", "Conferir uma NFS-e emitida por cliente e listar o que falta para IBS/CBS. Depois, provinha", []] ],
     quiz: [
       ["Hoje, em regra, o ISS é recolhido:", ["No município do tomador sempre", "No município do estabelecimento prestador", "Para o estado", "Para a União"], 1, "Pela LC 116, a regra geral é o local do estabelecimento prestador (com exceções)."],
@@ -384,13 +386,13 @@ const WEEKS = [
 
   { n: 6, start: "2027-01-04", title: "A virada de 2027: CBS cheia e fim de PIS/Cofins",
     vig: { s: "soon", l: "Começa em 01/01/2027" },
-    past: "Regras de transição gravadas no ADCT em 2023", cur: "O que muda na nota e na apuração a partir de janeiro; alíquota de referência da CBS de 10,5% aprovada pelo Plenário do Senado em 09/12/2026 (o TCU propôs 11,3%); alíquota padrão de 10,4% em 2027",
+    past: "Regras de transição gravadas no ADCT em 2023", cur: "O que muda na nota e na apuração a partir de janeiro; alíquota de referência da CBS de 10,5% fixada pela Resolução do Senado nº 61/2026 (DOU de 11/12/2026; o TCU propôs 11,3%); alíquota padrão de 10,4% em 2027",
     fiscal: "Primeira semana do ano novo: confira se os clientes do Presumido e do Real já emitem com CBS cheia e se o PIS/Cofins saiu da apuração. Em 2027 vale o Programa Nacional de Conformidade, que protege quem age de boa-fé diante de dúvida relevante.",
     days: [
       ["past", "Ler os arts. 125 a 133 do ADCT (transição)", [R.ec132]],
       ["past", "Montar a tabela ano a ano de 2026 a 2033", [R.sijur]],
       ["cur", "Assistir ao episódio da série Diálogos sobre a transição", [R.g15]],
-      ["cur", "Estudar 2027: CBS cheia (referência de 10,5% aprovada pelo Senado, contra 11,3% do TCU; padrão de 10,4% com o desconto do teste do IBS), fim de PIS/Cofins, IPI zerado e Imposto Seletivo", [R.sijur, R.faz, R.sencbs, R.plencbs, R.pnct]],
+      ["cur", "Estudar 2027: CBS cheia (referência de 10,5% aprovada pelo Senado, contra 11,3% do TCU; padrão de 10,4% com o desconto do teste do IBS), fim de PIS/Cofins, IPI zerado e Imposto Seletivo", [R.sijur, R.faz, R.sencbs, R.plencbs, R.res61, R.pnct]],
       ["bridge", "Conferir a primeira nota de 2027 de um cliente do Lucro Presumido. Depois, provinha", []] ],
     quiz: [
       ["Em que ano PIS e Cofins deixam de existir?", ["2026", "2027", "2029", "2033"], 1, "Em 2027 a CBS passa a ser cobrada de verdade e PIS/Cofins são extintos."],
