@@ -210,8 +210,9 @@ footer { margin-top: 32px; font-size: 13px; color: var(--muted); }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 /* ============ DADOS-INICIO (editado pela revisão diária) ============ */
-const ATUALIZADO_EM = "2026-12-15";
+const ATUALIZADO_EM = "2026-12-16";
 const UPDATES = [
+  { d: "2026-12-16", t: "Ato Conjunto RFB/CGIBS nº 15 (de 14/12/2026, DOU em edição extra) cria um regime transitório de pagamento da CBS e do IBS para as apurações de janeiro a outubro de 2027: paga-se um valor estimado até o último dia útil do mês seguinte e o saldo depois (último dia útil do 2º mês seguinte até maio; dia 15 do 2º mês seguinte de junho a outubro). O saldo do IBS de jan a mar/2027 pode ser pago até o último dia útil de abril/2027. Se a Receita ou o CGIBS oferecer a apuração assistida do valor estimado, o uso é obrigatório. Não vale na importação e não muda alíquota. Fonte: Receita Federal (16/12/2026)." },
   { d: "2026-12-14", t: "Ato Conjunto RFB/CGIBS nº 12 (de 09/12/2026) junta num só texto as regras de emissão, substituição, cancelamento e eventos de 18 documentos fiscais eletrônicos (NF-e, NFC-e, NFS-e, CT-e, MDF-e, BP-e e outros). Não muda alíquota nem base de cálculo. Vale desde a publicação, mas os novos prazos de cancelamento de nove modelos só valem a partir de 01/01/2028. Fontes: Fenacon (15/12/2026) e texto do ato no site do CGIBS." },
   { d: "2026-12-11", t: "Publicada no DOU a Resolução do Senado nº 61/2026: alíquota de referência da CBS de 10,5% para 2027 (padrão de 10,4% com o desconto do teste do IBS) e redutor de 39,7% nas compras públicas (fora Simples/MEI e estatais). Segue no STF a ADI 8053, que pede o adiamento da cobrança; sem decisão até esta revisão. Fontes: Contadores.cnt.br/IOB (14/12/2026) e Telesíntese." },
   { d: "2026-12-09", t: "Decidido: o Plenário do Senado aprovou 10,5% como alíquota de referência da CBS para 2027 (o TCU tinha calculado 11,3%). Com o desconto de 0,1 ponto do teste do IBS, a alíquota padrão de 2027 fica em 10,4%. É resolução do Senado: não passa pela Câmara nem por sanção e vale a partir de 01/01/2027. Fontes: Agência Senado (09/12/2026) e Contábeis (10/12/2026)." },
@@ -223,7 +224,6 @@ const UPDATES = [
   { d: "2026-12-04", t: "Saiu a NT 2025.002 versão 1.60 (NF-e/NFC-e), com mais exceções e tolerâncias. Entra em produção em 3 etapas: 14/12/2026, 22/03/2027 e 26/04/2027. Sistema não atualizado até 14/12 pode ter nota rejeitada. Fontes: portal NF-e (SVRS), Receita Federal e IOB." },
   { d: "2026-12-04", t: "A Comissão de Assuntos Econômicos do Senado marcou para 08/12 a análise da alíquota de referência da CBS para 2027 (11,3% calculado pelo TCU). O resultado ainda não tinha sido publicado nesta revisão; o Senado tem até 15/12. Fonte: Agência Senado." },
   { d: "2026-12-02", t: "Receita e Comitê Gestor regulamentaram o Programa Nacional de Conformidade para 2027: a entrada é automática e quem agir de boa-fé, diante de dúvida relevante e cumprindo as condições, não é multado nas obrigações acessórias. Fonte: Receita Federal (02/12/2026)." },
-  { d: "2026-12-02", t: "Decreto 13.194 e Resolução CGIBS nº 23 (ambos de 02/12/2026) ajustam os regulamentos da CBS e do IBS: regras para substituir documento fiscal emitido com erro, ajustes no setor imobiliário e controle do crédito presumido sobre o estoque inicial (memória de cálculo). A Receita diz que não cria tributo. Fonte: notícia oficial da Receita Federal (gov.br/receitafederal, 02/12/2026)." },
 ];
 
 const YT = id => "https://www.youtube.com/watch?v=" + id;
@@ -263,6 +263,7 @@ const R = {
   cst:     { t: "TEXTO", l: "Guia: tabelas de CST e cClassTrib", u: "https://simplifique.contmatic.com.br/blogs/ibs-e-cbs-entenda-as-tabelas-de-classificacao-e-cst", d: "Explicação didática (blog)" },
   nfecampos:{ t: "TEXTO", l: "Guia: novos campos da NF-e", u: "https://simplifique.contmatic.com.br/blogs/nf-e-novos-campos-reforma-tributaria-2026", d: "Grupos IBS, CBS e IS no XML (blog)" },
   simples: { t: "TEXTO", l: "Guia: Simples, IBS e CBS", u: "https://simplifique.contmatic.com.br/blogs/simples-nacional-ibs-cbs-reforma-tributaria-2026", d: "Simples na reforma (blog)" },
+  ac15:    { t: "TEXTO", l: "Receita: prazos de pagamento de CBS/IBS em 2027 (Ato Conjunto 15)", u: "https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/dezembro/receita-federal-e-comite-gestor-ampliam-prazo-para-pagar-cbs-e-ibs-de-janeiro-a-outubro-de-2027", d: "Valor estimado, saldo e compensação de jan a out/2027" },
   split:   { t: "TEXTO", l: "Guia: split payment", u: "https://www.thomsonreuters.com.br/pt/tax-accounting/onesource-mastersaf/blog/split-payment-reforma-tributaria.html", d: "Quando começa e como funciona (blog)" },
   cfc:     { t: "VÍDEO", l: "Curso RFB/CFC: playlist", u: "https://www.youtube.com/playlist?list=PLw2ZKoI7RG_csmR4mhKQ840wwG_QEL4gn", d: "As 18 aulas gravadas, mai. a set. 2026" },
   dialogos:{ t: "VÍDEO", l: "Diálogos (Receita): playlist", u: "https://www.youtube.com/playlist?list=PL7zsee2Wcyb4NShpfArt0soZ1_jprxT6g", d: "Série curta da Receita Federal" },
@@ -419,19 +420,19 @@ const WEEKS = [
       ["Saldo credor que não foi compensado pode ser:", ["Perdido no fim do mês", "Objeto de pedido de ressarcimento", "Usado para pagar IRPJ", "Vendido a terceiros"], 1, "A LC 214 prevê ressarcimento do saldo credor."] ] },
 
   { n: 8, start: "2027-01-18", title: "Pagamento: compensação, ressarcimento e split payment",
-    vig: { s: "soon", l: "Compensação desde 2027; split payment ainda sem data firme" },
-    past: "Formas de extinção do débito na LC 214", cur: "Decreto 12.955/2026 e aula 7",
-    fiscal: "O split muda o caixa do cliente: o imposto é separado no momento do pagamento. O fiscal precisa saber conciliar isso.",
+    vig: { s: "soon", l: "Compensação desde 2027; prazos transitórios de jan a out/2027 (Ato Conjunto 15); split payment ainda sem data firme" },
+    past: "Formas de extinção do débito na LC 214", cur: "Decreto 12.955/2026, Ato Conjunto RFB/CGIBS 15/2026 e aula 7",
+    fiscal: "O split muda o caixa do cliente: o imposto é separado no momento do pagamento. O fiscal precisa saber conciliar isso. De janeiro a outubro de 2027 há dois pagamentos por mês de apuração: o valor estimado (até o último dia útil do mês seguinte) e o saldo depois (Ato Conjunto 15).",
     days: [
       ["past", "Ler na LC 214 as formas de extinção do débito e o split payment", [R.lc214]],
       ["past", "Ler o guia sobre quando o split payment começa", [R.split]],
       ["cur", "Ler os arts. 28 a 33 do Decreto 12.955 (split payment)", [R.d12955]],
       ["cur", "Assistir à aula 7 (compensação, ressarcimento e restituição)", [R.a7]],
-      ["bridge", "Desenhar o fluxo de uma venda com cartão sob split payment. Depois, provinha", []] ],
+      ["bridge", "Desenhar o fluxo de uma venda com cartão sob split payment e montar a agenda de 2027 de um cliente (valor estimado e saldo, Ato Conjunto 15). Depois, provinha", [R.ac15]] ],
     quiz: [
       ["O que é split payment?", ["Parcelar o imposto em 12 vezes", "Separar automaticamente o tributo no pagamento e enviá-lo ao Fisco", "Dividir a nota em duas", "Pagar metade em cada estado"], 1, "No pagamento eletrônico, a parte do tributo vai direto ao Fisco."],
       ["Onde o split payment da CBS está regulamentado?", ["Decreto 12.955/2026, arts. 28 a 33", "LC 116/2003", "EC 132, art. 1º", "Resolução CGSN 140"], 0, "O regulamento da CBS disciplina o split nos arts. 28 a 33."],
-      ["Em 2026, o split payment:", ["Já era obrigatório para todos", "Ainda não operava", "Valia só para o Simples", "Foi extinto"], 1, "Em 2026 o split ainda não estava em funcionamento."],
+      ["Pelo Ato Conjunto RFB/CGIBS 15/2026, a CBS apurada em março de 2027:", ["Tem tudo pago no dia 15 de abril", "Tem um valor estimado pago até o último dia útil de abril e o saldo até o último dia útil de maio", "Só é paga em 2028", "É paga dentro do DAS"], 1, "De janeiro a outubro de 2027, paga-se o estimado no mês seguinte e o saldo depois (até maio: último dia útil do 2º mês seguinte)."],
       ["Qual destas NÃO é forma de extinguir o débito de IBS/CBS?", ["Compensação com créditos", "Pagamento pelo contribuinte", "Split payment", "Compensação com créditos de IRPJ"], 3, "IBS/CBS não se compensam com créditos de imposto de renda."],
       ["Ressarcimento é:", ["Devolução em dinheiro de saldo credor", "Multa por atraso", "Desconto ao consumidor", "Parcelamento"], 0, "É a devolução do saldo credor acumulado."] ] },
 
