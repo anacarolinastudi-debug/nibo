@@ -210,8 +210,9 @@ footer { margin-top: 32px; font-size: 13px; color: var(--muted); }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 /* ============ DADOS-INICIO (editado pela revisão diária) ============ */
-const ATUALIZADO_EM = "2026-12-16";
+const ATUALIZADO_EM = "2026-12-17";
 const UPDATES = [
+  { d: "2026-12-02", t: "Ainda não estava aqui: o Decreto nº 13.194 e a Resolução do CGIBS de 02/12/2026 ajustaram os regulamentos da CBS e do IBS. Para o fiscal: regra própria para substituir nota emitida com erro (protege o crédito de quem comprou), detalhes de quando emitir ou dispensar nota, brindes e doações, eventos da DeRE e exigência de memória de cálculo para o crédito de estoque de abertura. Valem desde a publicação. Fontes: Ministério da Fazenda e Receita Federal (02/12/2026)." },
   { d: "2026-12-16", t: "Ato Conjunto RFB/CGIBS nº 15 (de 14/12/2026, DOU em edição extra) cria um regime transitório de pagamento da CBS e do IBS para as apurações de janeiro a outubro de 2027: paga-se um valor estimado até o último dia útil do mês seguinte e o saldo depois (último dia útil do 2º mês seguinte até maio; dia 15 do 2º mês seguinte de junho a outubro). O saldo do IBS de jan a mar/2027 pode ser pago até o último dia útil de abril/2027. Se a Receita ou o CGIBS oferecer a apuração assistida do valor estimado, o uso é obrigatório. Não vale na importação e não muda alíquota. Fonte: Receita Federal (16/12/2026)." },
   { d: "2026-12-14", t: "Ato Conjunto RFB/CGIBS nº 12 (de 09/12/2026) junta num só texto as regras de emissão, substituição, cancelamento e eventos de 18 documentos fiscais eletrônicos (NF-e, NFC-e, NFS-e, CT-e, MDF-e, BP-e e outros). Não muda alíquota nem base de cálculo. Vale desde a publicação, mas os novos prazos de cancelamento de nove modelos só valem a partir de 01/01/2028. Fontes: Fenacon (15/12/2026) e texto do ato no site do CGIBS." },
   { d: "2026-12-11", t: "Publicada no DOU a Resolução do Senado nº 61/2026: alíquota de referência da CBS de 10,5% para 2027 (padrão de 10,4% com o desconto do teste do IBS) e redutor de 39,7% nas compras públicas (fora Simples/MEI e estatais). Segue no STF a ADI 8053, que pede o adiamento da cobrança; sem decisão até esta revisão. Fontes: Contadores.cnt.br/IOB (14/12/2026) e Telesíntese." },
@@ -223,7 +224,6 @@ const UPDATES = [
   { d: "2026-12-07", t: "NT 2026.011 cria 14 novos eventos da NF-e para IBS/CBS: 4 entram em produção em 18/01/2027 e 10 em 05/04/2027. A NT 2026.010 v1.10 permite que o preço impresso no DANFE (já com IBS/CBS) seja diferente do XML na transição. Fontes: portal NF-e (SVRS) e Contábeis (07/12/2026)." },
   { d: "2026-12-04", t: "Saiu a NT 2025.002 versão 1.60 (NF-e/NFC-e), com mais exceções e tolerâncias. Entra em produção em 3 etapas: 14/12/2026, 22/03/2027 e 26/04/2027. Sistema não atualizado até 14/12 pode ter nota rejeitada. Fontes: portal NF-e (SVRS), Receita Federal e IOB." },
   { d: "2026-12-04", t: "A Comissão de Assuntos Econômicos do Senado marcou para 08/12 a análise da alíquota de referência da CBS para 2027 (11,3% calculado pelo TCU). O resultado ainda não tinha sido publicado nesta revisão; o Senado tem até 15/12. Fonte: Agência Senado." },
-  { d: "2026-12-02", t: "Receita e Comitê Gestor regulamentaram o Programa Nacional de Conformidade para 2027: a entrada é automática e quem agir de boa-fé, diante de dúvida relevante e cumprindo as condições, não é multado nas obrigações acessórias. Fonte: Receita Federal (02/12/2026)." },
 ];
 
 const YT = id => "https://www.youtube.com/watch?v=" + id;
