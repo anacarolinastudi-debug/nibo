@@ -210,24 +210,30 @@ footer { margin-top: 32px; font-size: 13px; color: var(--muted); }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 /* ============ DADOS-INICIO (editado pela revisão diária) ============ */
-const ATUALIZADO_EM = "2026-12-22";
+const ATUALIZADO_EM = "2026-12-23";
 const UPDATES = [
+  { d: "2026-12-23", t: "SEM RESPOSTA AINDA, retenção de PIS/Cofins em janeiro e fevereiro: a IN RFB nº 2.356/2026 vale a partir de 01/01/2027, trata só de IRRF (1% ou 1,5%) e CSLL (1%) e revoga a regra da retenção conjunta de 4,65%. Só que, com o adiamento, PIS e Cofins continuam devidos até 28/02. Até a manhã de 23/12 a Receita não tinha dito se o tomador ainda retém os 3,65%. Deixe o contas a pagar pronto para os dois cenários. Fontes: Barbieri Advogados e Grupo Studio (23/12/2026)." },
+  { d: "2026-12-22", t: "URGENTE para o Simples no regime de caixa: pela Resolução CGSN nº 196/2026, tudo o que foi vendido até 31/12/2026 e ainda não foi recebido (até parcela a vencer) entra na apuração de dezembro, no DAS que vence em 20/01/2027. Quando o cliente pagar, não tributa de novo. O Sebrae diz que o CGSN ainda vai decidir se adia essa regra por causa do acordo do STF; até sair ato novo, considere que ela vale. Fontes: Agência Sebrae, Gazeta do Povo e Mirian Gasparin (22/12/2026)." },
   { d: "2026-12-21", t: "MUDOU A DATA: o ministro Dias Toffoli (STF) homologou o acordo e adiou de 01/01 para 01/03/2027 a cobrança da CBS, das novas alíquotas do IBS e do Imposto Seletivo. Já está valendo. Em janeiro e fevereiro continuam PIS, Cofins, IPI, IOF-Seguros, ICMS e ISS pelas regras de 2026, e CBS e IBS seguem em teste. O acordo não dispensa as obrigações acessórias. Nos itens abaixo, leia as datas de início da cobrança em 01/01/2027 já com essa mudança. Fontes: Agência Brasil e Lefosse (21/12/2026)." },
   { d: "2026-12-21", t: "ATENÇÃO, o adiamento ainda é provisório: o ministro Flávio Dino pediu destaque e o julgamento do acordo, que estava 3 a 0 a favor, vai recomeçar do zero no plenário físico do STF. A data depende do ministro Edson Fachin; a imprensa fala em fevereiro. Até lá vale 01/03/2027. Em 18/12 o mesmo Plenário tinha negado o adiamento por 7 a 3, então mantenha a preparação pronta. Fontes: Agência Brasil e CNN Brasil (22/12/2026)." },
   { d: "2026-12-21", t: "Cinco Atos Conjuntos RFB/CGIBS (nº 19 a 23, de 18/12, DOU extra de 21/12): taxas que entram na base de cálculo da importação (19); créditos por obra em incorporação e loteamento (20) e recálculo quando se usou valor estimado (21); alíquota zero na compra de automóvel por pessoa com deficiência ou autismo (22); base de cálculo de seguros, informada na DeRE (23). Fontes: Diário do Grande ABC e Rota da Jurisprudência/APET (22/12/2026)." },
+  { d: "2026-12-21", t: "Split payment: o Ato Técnico Conjunto nº 17 (de 17/12) aprovou seis documentos técnicos da plataforma pública, como guia, manuais de integração, operações, segurança e tempos. Interessa mais a bancos e empresas de sistema. O ato não marca data para o split começar. Fontes: CGIBS e Portal do RI (22/12/2026)." },
   { d: "2026-12-18", t: "Lei Complementar nº 242 altera a LC 214: crédito presumido da CBS de 9,5% a partir de 2027 na compra de resíduos sólidos de coletores incentivados (com diferimento de IBS/CBS), novas regras para o transporte aéreo e recursos de fomento cultural fora da receita bruta do Simples. Em geral vale a partir de 01/01/2027. Fonte: Planalto (DOU de 18/12/2026, edição extra)." },
   { d: "2026-12-17", t: "Definidos os percentuais de crédito presumido para 2027. Frete de transportador autônomo pessoa física ou MEI: 4,48% de CBS e 0,054% de IBS (Portaria Conjunta MF/CGIBS nº 16). Compra de produtor rural não contribuinte: de 2,32% a 4,36% de CBS, conforme o NCM, e 3,12% no percentual geral (Portaria Conjunta nº 17). Efeitos a partir de 01/01/2027. Fontes: texto das portarias (Efficienza) e Cenofisco (18/12/2026)." },
-  { d: "2026-12-02", t: "Ainda não estava aqui: o Decreto nº 13.194 e a Resolução do CGIBS de 02/12/2026 ajustaram os regulamentos da CBS e do IBS. Para o fiscal: regra própria para substituir nota emitida com erro (protege o crédito de quem comprou), detalhes de quando emitir ou dispensar nota, brindes e doações, eventos da DeRE e exigência de memória de cálculo para o crédito de estoque de abertura. Valem desde a publicação. Fontes: Ministério da Fazenda e Receita Federal (02/12/2026)." },
+  { d: "2026-12-16", t: "Ainda não estava aqui: pelo Parecer Cosit nº 23/2026, a Receita entende que não dá para pagar CBS com crédito de IRPJ, CSLL, IPI ou de PIS/Cofins pago a maior, mesmo reconhecido na Justiça. O saldo credor de PIS/Cofins da não cumulatividade pode abater a CBS, por pedido próprio (IN RFB nº 2.355/2026). O parecer é o entendimento da Receita e pode ser discutido na Justiça. Fontes: Conjur e Demarest." },
   { d: "2026-12-16", t: "Ato Conjunto RFB/CGIBS nº 15 (de 14/12/2026, DOU em edição extra) cria um regime transitório de pagamento da CBS e do IBS para as apurações de janeiro a outubro de 2027: paga-se um valor estimado até o último dia útil do mês seguinte e o saldo depois (último dia útil do 2º mês seguinte até maio; dia 15 do 2º mês seguinte de junho a outubro). O saldo do IBS de jan a mar/2027 pode ser pago até o último dia útil de abril/2027. Se a Receita ou o CGIBS oferecer a apuração assistida do valor estimado, o uso é obrigatório. Não vale na importação e não muda alíquota. Fonte: Receita Federal (16/12/2026)." },
   { d: "2026-12-14", t: "Ato Conjunto RFB/CGIBS nº 12 (de 09/12/2026) junta num só texto as regras de emissão, substituição, cancelamento e eventos de 18 documentos fiscais eletrônicos (NF-e, NFC-e, NFS-e, CT-e, MDF-e, BP-e e outros). Não muda alíquota nem base de cálculo. Vale desde a publicação, mas os novos prazos de cancelamento de nove modelos só valem a partir de 01/01/2028. Fontes: Fenacon (15/12/2026) e texto do ato no site do CGIBS." },
-  { d: "2026-12-11", t: "Publicada no DOU a Resolução do Senado nº 61/2026: alíquota de referência da CBS de 10,5% para 2027 (padrão de 10,4% com o desconto do teste do IBS) e redutor de 39,7% nas compras públicas (fora Simples/MEI e estatais). Fontes: Contadores.cnt.br/IOB (14/12/2026) e Telesíntese." },
-  { d: "2026-12-07", t: "NFS-e Nacional passou a ter novo modelo com as regras de IBS/CBS, com campos para locação de bens e condomínios. Até o fim de 2026 a nota sem IBS/CBS não é rejeitada, mas a falta já conta como descumprimento. A parte do Simples entra em operação plena em janeiro de 2027. Fonte: Receita Federal (07/12/2026)." },
-  { d: "2026-12-07", t: "NT 2026.011 cria 14 novos eventos da NF-e para IBS/CBS: 4 entram em produção em 18/01/2027 e 10 em 05/04/2027. A NT 2026.010 v1.10 permite que o preço impresso no DANFE (já com IBS/CBS) seja diferente do XML na transição. Fontes: portal NF-e (SVRS) e Contábeis (07/12/2026)." },
-  { d: "2026-12-04", t: "Saiu a NT 2025.002 versão 1.60 (NF-e/NFC-e), com mais exceções e tolerâncias. Entra em produção em 3 etapas: 14/12/2026, 22/03/2027 e 26/04/2027. Sistema não atualizado até 14/12 pode ter nota rejeitada. Em 09/12 saiu a versão 1.61, com ajustes em regras de validação. Fontes: portal NF-e (SVRS), Receita Federal e IOB." },
+  { d: "2026-12-13", t: "Ainda não estava aqui: a Emenda Constitucional nº 143 mantém o IPI nos produtos sujeitos ao Imposto Seletivo até as alíquotas do Seletivo começarem a valer. Então, na virada, o IPI não zera para cigarros, bebidas e veículos, por exemplo, nem para os itens protegidos da Zona Franca de Manaus. Em janeiro e fevereiro de 2027, com o acordo do STF, o IPI segue para todos os produtos. Fontes: Planalto, Mattos Filho e Portal da Reforma Tributária." },
 ];
 
 const YT = id => "https://www.youtube.com/watch?v=" + id;
 const R = {
+  ret2356: { t: "NOTÍCIA", l: "Retenção de PIS/Cofins em jan. e fev. de 2027: o que se sabe", u: "https://grupostudio.com.br/noticia/retencao-de-pis-e-cofins-em-janeiro-o-que-se-sabe-ate-agora/", d: "Grupo Studio, 23/12/2026: IN RFB 2.356 e os dois cenários" },
+  caixasn: { t: "TEXTO", l: "Simples: fim do regime de caixa e regras de 2027", u: "https://agenciasebrae.com.br/economia-e-politica/reforma-tributaria-entenda-a-atualizacao-das-regras-para-o-simples-nacional/", d: "Agência Sebrae: Resolução CGSN 196/2026 explicada" },
+  atc17:   { t: "TEXTO", l: "Ato Técnico Conjunto 17: documentos do split payment", u: "https://www.cgibs.gov.br/upload/arquivos/202612/21073949-ato-tecnico-conjunto-atc-17-assinado-assinado-assinado-assinado.pdf", d: "CGIBS, 21/12/2026 (PDF)" },
+  cosit23: { t: "NOTÍCIA", l: "Receita: CBS não se paga com crédito de outros tributos", u: "https://www.demarest.com.br/receita-federal-veda-a-compensacao-cruzada-entre-cbs-e-demais-tributos-federais/", d: "Demarest: Parecer Cosit 23/2026 e as exceções" },
+  ec143:   { t: "TEXTO", l: "EC 143/2026: IPI até o Imposto Seletivo começar", u: "https://www.mattosfilho.com.br/unico/reforma-tributaria-ipi-imposto-seletivo/", d: "Mattos Filho: o que mudou na transição do IPI" },
+  mpis:    { t: "NOTÍCIA", l: "MP 1.399/2026: alíquotas do Imposto Seletivo", u: "https://www12.senado.leg.br/noticias/materias/2026/11/05/mp-define-as-aliquotas-do-imposto-seletivo-para-2027", d: "Agência Senado, 05/11/2026: alíquotas para 2027" },
   acordo:  { t: "TEXTO", l: "STF adia CBS, IBS e IS para 01/03/2027", u: "https://lefosse.com/noticias/alerta/stf-adia-cobranca-cbs-ibs-imposto-sel/", d: "Lefosse, 21/12/2026: termos do acordo e da decisão" },
   acordo2: { t: "NOTÍCIA", l: "Dino pede destaque; adiamento segue valendo", u: "https://agenciabrasil.ebc.com.br/justica/noticia/2026-12/dino-pede-destaque-e-stf-levara-reforma-tributaria-ao-plenario-fisico", d: "Agência Brasil: julgamento recomeça no plenário físico" },
   atos19:  { t: "NOTÍCIA", l: "Atos Conjuntos 19 a 23: importação, imóveis, veículos e seguros", u: "https://rotadajurisprudencia.com.br/2026/12/receita-federal-e-comite-gestor-publicam-cinco-atos-que-regulamentam-ibs-e-cbs-em-importacoes-imoveis-veiculos-e-seguros/", d: "Rota da Jurisprudência/APET, 22/12/2026: resumo de cada ato" },
@@ -325,7 +331,7 @@ const WEEKS = [
   { n: 2, start: "2026-11-23", title: "Nota fiscal de produtos: NF-e e NFC-e",
     vig: { s: "on", l: "Em vigor desde 03/08/2026" },
     past: "NT 2025.002 e o novo leiaute do XML (2025)", cur: "Grupo IBS/CBS obrigatório no regime regular; NT 2025.002 v1.60 (1ª etapa; ajustes na v1.61) e NTs 2026.005, 2026.006 e 2026.008 em produção desde 14/12/2026; regras de emissão e cancelamento consolidadas no Ato Conjunto RFB/CGIBS nº 12/2026",
-    fiscal: "O que muda no XML, quais campos são novos e o que acontece se a nota sair sem eles. É a rotina que já está valendo. A 1ª etapa entrou em produção em 14/12/2026: confirme se o emissor do cliente foi atualizado para não ter nota rejeitada.",
+    fiscal: "O que muda no XML, quais campos são novos e o que acontece se a nota sair sem eles. É a rotina que já está valendo. A 1ª etapa entrou em produção em 14/12/2026: confirme se o emissor do cliente foi atualizado para não ter nota rejeitada. As próximas etapas da NT 2025.002 são em 22/03 e 26/04/2027, e os 14 novos eventos da NT 2026.011 entram em 18/01 (4) e 05/04/2027 (10).",
     days: [
       ["past", "Ler o resumo do que muda nas notas fiscais em 2026", [R.migalhas]],
       ["past", "Ler o guia dos novos campos da NF-e: grupos IBS, CBS e IS", [R.nfecampos]],
@@ -375,13 +381,13 @@ const WEEKS = [
 
   { n: 5, start: "2026-12-14", title: "Simples Nacional e MEI",
     vig: { s: "soon", l: "Cobrança de CBS/IBS adiada para 01/03/2027 (decisão provisória do STF); NF-e/NFC-e no novo modelo também a partir de 01/03/2027" },
-    past: "Como a LC 214 tratou o Simples", cur: "Regras de 2027 e alterações da LC 227 (aula 8)",
-    fiscal: "É o tema com mais impacto no escritório: muitos clientes são do Simples e vão ter que decidir se recolhem IBS/CBS por fora. Atenção: quem vende mercadorias só precisa emitir a NF-e/NFC-e no novo modelo a partir de 01/03/2027 (anúncio da Receita em 11/11/2026). A cobrança foi adiada para 01/03/2027, mas o acordo não fala do Simples de forma direta: antes de calcular o DAS de janeiro e fevereiro, procure a orientação da Receita.",
+    past: "Como a LC 214 tratou o Simples", cur: "Regras de 2027, alterações da LC 227 (aula 8) e Resolução CGSN 196/2026 (fim do regime de caixa)",
+    fiscal: "É o tema com mais impacto no escritório: muitos clientes são do Simples e vão ter que decidir se recolhem IBS/CBS por fora. Atenção: quem vende mercadorias só precisa emitir a NF-e/NFC-e no novo modelo a partir de 01/03/2027 (anúncio da Receita em 11/11/2026). A cobrança foi adiada para 01/03/2027, mas o acordo não fala do Simples de forma direta: antes de calcular o DAS de janeiro e fevereiro, procure a orientação da Receita. Cliente no regime de caixa: o que foi vendido até 31/12/2026 e não foi recebido entra na apuração de dezembro (DAS de 20/01/2027), porque o regime de caixa acaba em 2027. O CGSN ainda pode adiar essa regra.",
     days: [
       ["past", "Ler na LC 214 o capítulo do Simples Nacional e do MEI", [R.lc214]],
       ["past", "Ler o guia do Simples na reforma", [R.simples]],
       ["cur", "Assistir à primeira metade da aula 8", [R.a8]],
-      ["cur", "Terminar a aula 8 e ler as alterações da LC 227 ao Simples", [R.a8, R.lc227]],
+      ["cur", "Terminar a aula 8 e ler as alterações da LC 227 ao Simples", [R.a8, R.lc227, R.caixasn]],
       ["bridge", "Comparar, num cliente B2B: ficar no DAS ou recolher IBS/CBS por fora. Depois, provinha", []] ],
     quiz: [
       ["Por padrão, o optante do Simples recolhe IBS/CBS:", ["Por fora, em guia separada", "Dentro do DAS", "Não recolhe", "Só em 2033"], 1, "Sem opção, IBS/CBS ficam dentro do DAS."],
@@ -395,24 +401,24 @@ const WEEKS = [
   { n: 6, start: "2027-01-04", title: "A virada de 2027: CBS cheia e fim de PIS/Cofins",
     vig: { s: "soon", l: "Adiada para 01/03/2027 (STF, 21/12/2026; decisão provisória, falta o Plenário)" },
     past: "Regras de transição gravadas no ADCT em 2023", cur: "O que muda na nota e na apuração a partir de 01/03/2027; alíquota de referência da CBS de 10,5% fixada pela Resolução do Senado nº 61/2026 (DOU de 11/12/2026; o TCU propôs 11,3%); alíquota padrão de 10,4% em 2027. O acordo que adiou o início ainda será julgado pelo Plenário do STF",
-    fiscal: "A virada passou para 01/03/2027. Em janeiro e fevereiro, apure PIS/Cofins, IPI, ICMS e ISS como em 2026 e não deixe o sistema do cliente trocar para a CBS cheia em 01/01. Em março, confira se Presumido e Real emitem com CBS cheia e se o PIS/Cofins saiu da apuração. Como o Plenário do STF ainda vai julgar o acordo, acompanhe a data do julgamento. Em 2027 vale o Programa Nacional de Conformidade, que protege quem age de boa-fé diante de dúvida relevante.",
+    fiscal: "A virada passou para 01/03/2027. Em janeiro e fevereiro, apure PIS/Cofins, IPI, ICMS e ISS como em 2026 e não deixe o sistema do cliente trocar para a CBS cheia em 01/01. A retenção de PIS/Cofins nesses dois meses ainda depende de resposta da Receita (a IN RFB 2.356/2026 só trata de IRRF e CSLL). Em março, confira se Presumido e Real emitem com CBS cheia e se o PIS/Cofins saiu da apuração. Como o Plenário do STF ainda vai julgar o acordo, acompanhe a data do julgamento. Em 2027 vale o Programa Nacional de Conformidade, que protege quem age de boa-fé diante de dúvida relevante.",
     days: [
       ["past", "Ler os arts. 125 a 133 do ADCT (transição)", [R.ec132]],
       ["past", "Montar a tabela ano a ano de 2026 a 2033", [R.sijur]],
       ["cur", "Assistir ao episódio da série Diálogos sobre a transição", [R.g15]],
-      ["cur", "Ver como está o julgamento do adiamento no STF e estudar o que muda em 01/03/2027: CBS cheia (referência de 10,5% aprovada pelo Senado, contra 11,3% do TCU; padrão de 10,4% com o desconto do teste do IBS), fim de PIS/Cofins, IPI zerado e Imposto Seletivo", [R.sijur, R.faz, R.sencbs, R.plencbs, R.res61, R.pnct, R.acordo, R.acordo2]],
+      ["cur", "Ver como está o julgamento do adiamento no STF e estudar o que muda em 01/03/2027: CBS cheia (referência de 10,5% aprovada pelo Senado, contra 11,3% do TCU; padrão de 10,4% com o desconto do teste do IBS), fim de PIS/Cofins, IPI zerado (menos Zona Franca e produtos do Seletivo, pela EC 143) e Imposto Seletivo", [R.ec143, R.ret2356, R.sijur, R.faz, R.sencbs, R.plencbs, R.res61, R.pnct, R.acordo, R.acordo2]],
       ["bridge", "Conferir a primeira nota de 2027 de um cliente do Lucro Presumido (em janeiro, CBS e IBS ainda em teste e PIS/Cofins normais). Depois, provinha", []] ],
     quiz: [
       ["Em que ano PIS e Cofins deixam de existir?", ["2026", "2027", "2029", "2033"], 1, "Em 2027 a CBS passa a ser cobrada de verdade e PIS/Cofins são extintos. Com o adiamento do STF, isso acontece em 01/03/2027; até 28/02 PIS/Cofins continuam."],
       ["Em 2027 e 2028, qual é a alíquota do IBS?", ["0,1% (0,05% estadual + 0,05% municipal)", "1%", "Alíquota cheia", "Zero"], 0, "O IBS segue em teste até 2028: 0,05% estadual e 0,05% municipal."],
       ["Em 2029, ICMS e ISS passam a ser cobrados a:", ["50% das alíquotas atuais", "90% das alíquotas atuais", "Zero", "100% das alíquotas atuais"], 1, "De 2029 a 2032, ICMS e ISS caem para 90%, 80%, 70% e 60%."],
       ["Em que ano ICMS e ISS deixam de existir?", ["2027", "2029", "2032", "2033"], 3, "Em 2033 o sistema novo vale integralmente."],
-      ["O que acontece com o IPI em 2027?", ["É extinto para todos os produtos", "Tem alíquota zerada, exceto produtos com industrialização incentivada na Zona Franca de Manaus", "Dobra de alíquota", "Nada muda"], 1, "O IPI é zerado em 2027 (a partir de 01/03, com o adiamento do STF), mas continua para proteger a Zona Franca de Manaus."] ] },
+      ["O que acontece com o IPI em 2027?", ["É extinto para todos os produtos", "Tem alíquota zerada, exceto itens da Zona Franca de Manaus e produtos do Imposto Seletivo até o Seletivo começar", "Dobra de alíquota", "Nada muda"], 1, "O IPI é zerado em 2027 (a partir de 01/03, com o adiamento do STF), mas continua para proteger a Zona Franca de Manaus. Pela EC 143/2026, os produtos do Imposto Seletivo também seguem com IPI até as alíquotas do Seletivo valerem."] ] },
 
   { n: 7, start: "2027-01-11", title: "Créditos e apuração assistida",
     vig: { s: "soon", l: "Vale com a CBS cheia, adiada para 01/03/2027 (decisão provisória do STF)" },
     past: "Não cumulatividade na LC 214/2025", cur: "Apuração assistida pela Receita (aula 6) e percentuais de crédito presumido de 2027 (Portarias Conjuntas MF/CGIBS 16 e 17)",
-    fiscal: "Hoje o crédito de PIS/Cofins tem muitas restrições, e essas regras continuam nas compras de janeiro e fevereiro de 2027. Com IBS/CBS, quase toda compra gera crédito, mas só se o imposto foi pago. Frete de autônomo ou MEI e compra de produtor rural não contribuinte têm crédito presumido, com percentual próprio.",
+    fiscal: "Hoje o crédito de PIS/Cofins tem muitas restrições, e essas regras continuam nas compras de janeiro e fevereiro de 2027. Com IBS/CBS, quase toda compra gera crédito, mas só se o imposto foi pago. Frete de autônomo ou MEI e compra de produtor rural não contribuinte têm crédito presumido, com percentual próprio. O saldo credor de PIS/Cofins poderá abater a CBS por pedido próprio, mas a Receita não aceita usar PIS/Cofins pago a maior (Parecer Cosit 23/2026).",
     days: [
       ["past", "Ler na LC 214 as regras de crédito e o que é uso e consumo pessoal", [R.lc214, R.lc242, R.pc16, R.pc17]],
       ["past", "Assistir aos episódios Diálogos sobre apuração e bens de capital", [R.g3, R.g6]],
@@ -428,13 +434,13 @@ const WEEKS = [
 
   { n: 8, start: "2027-01-18", title: "Pagamento: compensação, ressarcimento e split payment",
     vig: { s: "soon", l: "Cobrança a partir de 01/03/2027 (decisão provisória do STF); prazos transitórios até out/2027 (Ato Conjunto 15); split payment ainda sem data firme" },
-    past: "Formas de extinção do débito na LC 214", cur: "Decreto 12.955/2026, Ato Conjunto RFB/CGIBS 15/2026 e aula 7",
+    past: "Formas de extinção do débito na LC 214", cur: "Decreto 12.955/2026, Ato Conjunto RFB/CGIBS 15/2026, Ato Técnico Conjunto 17/2026 (documentos do split) e aula 7",
     fiscal: "O split muda o caixa do cliente: o imposto é separado no momento do pagamento. O fiscal precisa saber conciliar isso. O Ato Conjunto 15 criou, para as apurações de janeiro a outubro de 2027, dois pagamentos por mês: o valor estimado (até o último dia útil do mês seguinte) e o saldo depois. Como a cobrança foi adiada, isso passa a contar na prática com a apuração de março; veja se sai ato ajustando os prazos.",
     days: [
       ["past", "Ler na LC 214 as formas de extinção do débito e o split payment", [R.lc214]],
       ["past", "Ler o guia sobre quando o split payment começa", [R.split]],
-      ["cur", "Ler os arts. 28 a 33 do Decreto 12.955 (split payment)", [R.d12955]],
-      ["cur", "Assistir à aula 7 (compensação, ressarcimento e restituição)", [R.a7]],
+      ["cur", "Ler os arts. 28 a 33 do Decreto 12.955 (split payment)", [R.d12955, R.atc17]],
+      ["cur", "Assistir à aula 7 (compensação, ressarcimento e restituição)", [R.a7, R.cosit23]],
       ["bridge", "Desenhar o fluxo de uma venda com cartão sob split payment e montar a agenda de 2027 de um cliente (valor estimado e saldo, Ato Conjunto 15). Depois, provinha", [R.ac15]] ],
     quiz: [
       ["O que é split payment?", ["Parcelar o imposto em 12 vezes", "Separar automaticamente o tributo no pagamento e enviá-lo ao Fisco", "Dividir a nota em duas", "Pagar metade em cada estado"], 1, "No pagamento eletrônico, a parte do tributo vai direto ao Fisco."],
@@ -479,10 +485,10 @@ const WEEKS = [
 
   { n: 11, start: "2027-02-08", title: "Imposto Seletivo, comércio exterior e ZFM", note: "Semana de Carnaval (09/02). Se folgar, passe a terça para o sábado.",
     vig: { s: "soon", l: "Imposto Seletivo adiado para 01/03/2027 (decisão provisória do STF)" },
-    past: "Regras da EC 132 e da LC 214", cur: "Aulas 2 e 15 do curso; Ato Conjunto RFB/CGIBS 19/2026 (taxas que entram na base da importação)",
-    fiscal: "Importação e exportação mudam o XML e o crédito. O Imposto Seletivo aparece em notas de cigarros, bebidas e veículos.",
+    past: "Regras da EC 132 e da LC 214", cur: "Aulas 2 e 15 do curso; Ato Conjunto RFB/CGIBS 19/2026 (taxas que entram na base da importação); alíquotas do Seletivo na MP 1.399/2026, que ainda precisa virar lei",
+    fiscal: "Importação e exportação mudam o XML e o crédito. O Imposto Seletivo aparece em notas de cigarros, bebidas e veículos. Até as alíquotas dele valerem, esses produtos continuam com IPI (EC 143/2026). Antes de estudar, confira se o Congresso aprovou a MP 1.399/2026.",
     days: [
-      ["past", "Ler na LC 214 o Imposto Seletivo e a importação/exportação", [R.lc214, R.g5]],
+      ["past", "Ler na LC 214 o Imposto Seletivo e a importação/exportação", [R.lc214, R.g5, R.mpis, R.ec143]],
       ["past", "Ler na LC 214 o tratamento da Zona Franca de Manaus", [R.lc214]],
       ["cur", "Assistir à aula 2 (comércio internacional)", [R.a2, R.atos19]],
       ["cur", "Assistir à aula 15 (Zona Franca de Manaus)", [R.a15]],
@@ -496,7 +502,7 @@ const WEEKS = [
 
   { n: 12, start: "2027-02-15", title: "Comitê Gestor e regulamentos",
     vig: { s: "on", l: "LC 227 em vigor; regulamentos publicados em 30/04/2026" },
-    past: "Do PLP 108/2024 à LC 227/2026", cur: "Resolução CGIBS 6/2026 e Decreto 12.955/2026",
+    past: "Do PLP 108/2024 à LC 227/2026", cur: "Resolução CGIBS 6/2026 e Decreto 12.955/2026, ajustados em 02/12/2026 pela Resolução CGIBS 23 e pelo Decreto 13.194 (substituição de nota com erro, brindes, eventos da DeRE)",
     fiscal: "Quem fiscaliza o IBS, onde estão as regras detalhadas e como o cliente contesta uma cobrança.",
     days: [
       ["past", "Ler a explicação do Senado sobre a criação do Comitê Gestor", [R.senado, R.g11]],
