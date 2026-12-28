@@ -12,6 +12,7 @@ const MODULES = [
   { key: 'atualizacoes', label: 'Atualizações' },
   { key: 'estudos', label: 'Estudos' },
   { key: 'xml_notas', label: 'XML de notas' },
+  { key: 'precificacao', label: 'Precificação' },
   { key: 'clientes', label: 'Clientes' },
   { key: 'formularios', label: 'Formulários' },
   { key: 'configuracoes', label: 'Configurações' },

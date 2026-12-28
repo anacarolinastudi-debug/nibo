@@ -10,6 +10,7 @@ export const MODULES = [
   { key: 'atualizacoes', label: 'Atualizações', path: '/atualizacoes' },
   { key: 'estudos', label: 'Estudos', path: '/estudos' },
   { key: 'xml_notas', label: 'XML de notas', path: '/xml-nfse' },
+  { key: 'precificacao', label: 'Precificação', path: '/precificacao' },
   { key: 'clientes', label: 'Clientes', path: '/clientes' },
   { key: 'formularios', label: 'Formulários', path: '/formularios' },
   { key: 'configuracoes', label: 'Configurações', path: '/configuracoes' },

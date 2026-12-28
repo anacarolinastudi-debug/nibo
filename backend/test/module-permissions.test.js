@@ -69,7 +69,7 @@ const send = (method, path, user, body) => fetch(base + path, { method, headers:
 test('acesso = itens da empresa ∩ itens da pessoa; admin sempre tem Configurações', () => {
   assert.deepEqual(effectiveModules({ modules: ['obrigacoes', 'clientes'] }, { role: 'ACCOUNTANT', modules: ['clientes', 'financeiro'] }), ['clientes']);
   assert.deepEqual(effectiveModules({ modules: ['clientes'] }, { role: 'ADMIN', modules: [] }), ['clientes', 'configuracoes']);
-  assert.equal(effectiveModules({ modules: null }, { role: 'ACCOUNTANT', modules: null }).length, 12);
+  assert.equal(effectiveModules({ modules: null }, { role: 'ACCOUNTANT', modules: null }).length, 13);
 });
 
 test('API de uma área bloqueia quem não tem o item', async () => {

@@ -325,6 +325,7 @@ model Client {
   financialBudgets   FinancialBudget[]
   invoices           Invoice[]
   employees          Employee[]
+  pricingCompanies   PricingCompany[]
   contacts           ClientContact[]
   taskProcesses      TaskProcess[]
   whatsappConversations WhatsAppConversation[]
@@ -1411,4 +1412,26 @@ model ApiKey {
 
   @@index([accountingFirmId])
   @@map("api_keys")
+}
+
+// Calculadora de precificação: tributos configurados pelo escritório (config) e
+// dados preenchidos pelo cliente (data) por um link secreto (token).
+model PricingCompany {
+  id               String    @id @default(uuid())
+  accountingFirmId String
+  clientId         String?
+  client           Client?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  name             String
+  token            String    @unique
+  active           Boolean   @default(true)
+  config           Json
+  configUpdatedAt  DateTime  @default(now())
+  data             Json?
+  version          Int       @default(0)
+  clientSavedAt    DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @default(now()) @updatedAt
+
+  @@index([accountingFirmId])
+  @@map("pricing_companies")
 }

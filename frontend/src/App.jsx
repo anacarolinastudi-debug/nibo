@@ -19,6 +19,8 @@ import ContentStudio from './pages/ContentStudio';
 import Updates from './pages/Updates';
 import ProLaboreCalculator from './pages/ProLaboreCalculator';
 import PricingCalculator from './pages/PricingCalculator';
+import PricingPortal from './pages/PricingPortal';
+import PricingCompanies from './pages/PricingCompanies';
 import Studies from './pages/Studies';
 import NfseXml from './pages/NfseXml';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -28,6 +30,7 @@ export default function App() {
     <Routes>
       <Route path="/calculadora-pro-labore" element={<ProLaboreCalculator />} />
       <Route path="/calculadora-precificacao" element={<PricingCalculator />} />
+      <Route path="/minha-precificacao/:token" element={<PricingPortal />} />
       <Route path="/login" element={<Login />} />
       <Route path="/registrar" element={<Register />} />
       <Route path="/" element={<ProtectedRoute module="obrigacoes"><Obligations /></ProtectedRoute>} />
@@ -39,6 +42,7 @@ export default function App() {
       <Route path="/atualizacoes" element={<ProtectedRoute module="atualizacoes"><Updates /></ProtectedRoute>} />
       <Route path="/estudos" element={<ProtectedRoute module="estudos"><Studies /></ProtectedRoute>} />
       <Route path="/xml-nfse" element={<ProtectedRoute module="xml_notas"><NfseXml /></ProtectedRoute>} />
+      <Route path="/precificacao" element={<ProtectedRoute module="precificacao"><PricingCompanies /></ProtectedRoute>} />
       <Route path="/notas-fiscais" element={<ProtectedRoute><Invoices /></ProtectedRoute>} />
       <Route path="/folha-pagamento" element={<ProtectedRoute><Payroll /></ProtectedRoute>} />
       <Route path="/documentos" element={<ProtectedRoute><Documents /></ProtectedRoute>} />

@@ -14,7 +14,7 @@ async function loadLogo(pdf) {
 
 const TAX_LABEL = { simples: 'DAS do Simples', hibrido: 'DAS sem CBS/IBS', mei: 'Impostos', presumido: 'IRPJ, CSLL e ICMS' };
 
-export async function createPricingPdf(result, analysis = null) {
+export async function createPricingPdf(result, analysis = null, companyName = '') {
   const { PDFDocument, StandardFonts, rgb, pushGraphicsState, popGraphicsState, rectangle, clip, endPath } = await import('pdf-lib');
   const pdf = await PDFDocument.create();
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
@@ -68,6 +68,7 @@ export async function createPricingPdf(result, analysis = null) {
     y -= height + 8;
   } else line('Young Contábil', 20, true, navy);
   line(`Preço de venda dos produtos | regras de ${result.year}`, 16, true, navy);
+  if (companyName) line(companyName, 13, true);
   line(`Emitida em ${new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' })}. Valores estimados por unidade, com as regras de 2027.`, 10, false, muted);
   const { company } = result;
   line(`${company.regime.label} | ${company.activity.label}`, 12, true);

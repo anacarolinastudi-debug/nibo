@@ -9,7 +9,8 @@ const PUBLIC_PATHS = ['/calculadora-pro-labore', '/calculadora-precificacao'];
 
 function SessionBoundary() {
   const { pathname } = useLocation();
-  if (PUBLIC_PATHS.includes(pathname.replace(/\/+$/, '').toLowerCase())) return <App />;
+  const path = pathname.replace(/\/+$/, '').toLowerCase();
+  if (PUBLIC_PATHS.includes(path) || path.startsWith('/minha-precificacao/')) return <App />;
   return <AuthProvider><App /></AuthProvider>;
 }
 

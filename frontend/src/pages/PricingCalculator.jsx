@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Calculator, Building2, Package, Download, RotateCcw, ShieldCheck, ExternalLink, AlertTriangle, Check, Copy, Plus, Trash2, Sparkles } from 'lucide-react';
 import { ACTIVITIES, ASSUMPTIONS, MEI_DAS_ESTIMATE, MINIMUM_WAGE_FORECAST, REGIMES, TAX_SOURCES, analysisSummary, calculatePricing } from '../utils/pricing';
 import './ProLaboreCalculator.css';
@@ -10,6 +10,9 @@ let nextId = 1;
 const newProduct = () => ({ id: nextId++, name: '', cost: '', credit: '', variable: '', card: '', commission: '', margin: '', currentPrice: '', quantity: '' });
 const initialCompany = { regime: '', activityId: '', revenue12: '', monthlyRevenue: '', fixedExpenses: '', icms: '', meiDas: String(MEI_DAS_ESTIMATE) };
 const brl = value => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const PRODUCT_FIELDS = ['name', 'cost', 'credit', 'variable', 'card', 'commission', 'margin', 'currentPrice', 'quantity'];
+// No link da empresa, o tributário vem do escritório e o restante do que o cliente já salvou.
+const taxFields = config => Object.fromEntries(['regime', 'activityId', 'revenue12', 'icms', 'meiDas'].filter(key => config[key] !== undefined).map(key => [key, String(config[key])]));
 const percent = value => `${(value * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
 const number = value => value === '' ? undefined : Number(value);
 const TAX_LABEL = { simples: 'DAS do Simples', hibrido: 'DAS sem CBS/IBS', mei: 'Impostos', presumido: 'IRPJ, CSLL e ICMS' };
@@ -18,13 +21,19 @@ function Field({ label, value, onChange, required = false, hint, kind = 'money',
   const prefix = kind === 'money' ? 'R$' : null;
   return <label className="pl-field"><span>{label}{required && <b aria-label="obrigatório"> *</b>}</span><div className={`pl-input-wrap ${kind === 'percent' ? 'pr-percent' : ''}`}>{prefix && <span aria-hidden="true">{prefix}</span>}<input name={name} value={value} onChange={event => onChange(event.target.value)} type="number" inputMode={kind === 'integer' ? 'numeric' : 'decimal'} step={kind === 'integer' ? '1' : '.01'} min="0" max={kind === 'percent' ? '99.99' : '100000000'} placeholder={kind === 'integer' ? '0' : '0,00'} required={required} />{kind === 'percent' && <em aria-hidden="true">%</em>}</div>{hint && <small>{hint}</small>}</label>;
 }
+function SaveStatus({ status, onRetry }) {
+  const time = status.savedAt && new Date(status.savedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  if (status.state === 'blocked') return <div className="pl-error" role="alert"><AlertTriangle size={18} /><span>{status.message} <button type="button" className="pl-inline" onClick={() => window.location.reload()}>Recarregar</button></span></div>;
+  if (status.state === 'error') return <div className="pl-error" role="alert"><AlertTriangle size={18} /><span>Ainda não foi salvo. {status.message} <button type="button" className="pl-inline" onClick={onRetry}>Salvar agora</button></span></div>;
+  return <p className="pr-saved" role="status" data-testid="save-status">{status.state === 'saving' ? 'Salvando…' : time ? <><Check size={14} /> Salvo em {time}</> : 'Seus dados são salvos enquanto você preenche.'}</p>;
+}
 function Row({ label, value, total = false, id, minus = false }) {
   return <div className={`pl-row ${total ? 'pl-row-total' : ''}`}><span>{label}</span><strong data-testid={id}>{minus ? `− ${brl(value)}` : brl(value)}</strong></div>;
 }
 
-export default function PricingCalculator() {
-  const [company, setCompany] = useState(initialCompany);
-  const [products, setProducts] = useState(() => [newProduct()]);
+export default function PricingCalculator({ portal = null }) {
+  const [company, setCompany] = useState(() => portal ? { ...initialCompany, ...taxFields(portal.config), monthlyRevenue: portal.data?.monthlyRevenue ?? '', fixedExpenses: portal.data?.fixedExpenses ?? '' } : initialCompany);
+  const [products, setProducts] = useState(() => portal?.data?.products?.length ? portal.data.products.map(item => ({ ...newProduct(), ...item })) : [newProduct()]);
   const [tab, setTab] = useState('company');
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
@@ -35,6 +44,24 @@ export default function PricingCalculator() {
   const [analysisError, setAnalysisError] = useState('');
   useEffect(() => { const old = document.title; document.title = 'Calculadora de preço de venda 2027 | Young Contábil'; return () => { document.title = old; }; }, []);
   const invalidate = () => { setResult(null); setError(''); setAnalysis(null); setAnalysisError(''); };
+  const config = portal?.config;
+  const firstConfig = useRef(config);
+  useEffect(() => {
+    if (!config || config === firstConfig.current) return;
+    firstConfig.current = config;
+    setCompany(current => ({ ...current, ...taxFields(config) })); invalidate();
+  }, [config]);
+  // Salva quando o cliente muda algo (não ao abrir a página).
+  const onChange = portal?.onChange;
+  const { monthlyRevenue, fixedExpenses } = company;
+  const lastSaved = useRef(null);
+  useEffect(() => {
+    if (!onChange) return;
+    const data = { monthlyRevenue, fixedExpenses, products: products.map(item => Object.fromEntries(PRODUCT_FIELDS.map(key => [key, item[key]]))) };
+    const text = JSON.stringify(data);
+    if (lastSaved.current !== null && lastSaved.current !== text) onChange(data);
+    lastSaved.current = text;
+  }, [onChange, monthlyRevenue, fixedExpenses, products]);
   const changeCompany = name => value => { setCompany(current => ({ ...current, [name]: value })); invalidate(); };
   const changeProduct = (id, name) => value => { setProducts(list => list.map(item => item.id === id ? { ...item, [name]: value } : item)); invalidate(); };
   function addProduct() { setProducts(list => [...list, newProduct()]); invalidate(); }
@@ -70,7 +97,7 @@ export default function PricingCalculator() {
     setExporting(true); setError('');
     try {
       const { createPricingPdf } = await import('../utils/pricingPdf');
-      const blob = await createPricingPdf(result, analysis);
+      const blob = await createPricingPdf(result, analysis, portal?.name);
       const url = URL.createObjectURL(blob); const link = document.createElement('a');
       link.href = url; link.download = 'precificacao-produtos-2027.pdf'; link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 30000);
@@ -87,14 +114,15 @@ export default function PricingCalculator() {
   const credits = regime === 'presumido' || regime === 'hibrido';
   const vat = result && result.company.vatRate > 0;
   return <div className="pl-page">
-    <header className="pl-top"><div className="pl-container pl-top-inner"><a href={PATH} aria-label="Young Contábil · calculadora"><span className="pl-brand"><img src="/content/young-logo-official-v2.png" alt="Young Contábil" /></span></a><span className="pl-top-note"><ShieldCheck size={16} /> Acesso livre · sem cadastro</span></div></header>
+    <header className="pl-top"><div className="pl-container pl-top-inner"><a href={portal ? undefined : PATH} aria-label="Young Contábil · calculadora"><span className="pl-brand"><img src="/content/young-logo-official-v2.png" alt="Young Contábil" /></span></a><span className="pl-top-note"><ShieldCheck size={16} /> {portal ? 'Link exclusivo da sua empresa' : 'Acesso livre · sem cadastro'}</span></div></header>
     <main className="pl-container">
-      <div className="pl-heading"><div><span className="pl-kicker">REGRAS DE 2027 · CBS E IBS · SIMPLES, MEI E LUCRO PRESUMIDO</span><h1>Calculadora de preço de venda</h1><p>Do custo do produto ao preço certo em 2027, com impostos, taxas, despesas e o lucro que você quer ter.</p></div><button type="button" className="pl-button pl-secondary" onClick={share}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? 'Link copiado' : 'Compartilhar'}</button></div>
+      <div className="pl-heading"><div><span className="pl-kicker">REGRAS DE 2027 · CBS E IBS · SIMPLES, MEI E LUCRO PRESUMIDO</span><h1>{portal ? portal.name : 'Calculadora de preço de venda'}</h1><p>{portal ? 'Calculadora de preço de venda. Os impostos já estão configurados: preencha o faturamento, as despesas e os seus produtos.' : 'Do custo do produto ao preço certo em 2027, com impostos, taxas, despesas e o lucro que você quer ter.'}</p></div>{portal ? <SaveStatus status={portal.status} onRetry={portal.onRetry} /> : <button type="button" className="pl-button pl-secondary" onClick={share}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? 'Link copiado' : 'Compartilhar'}</button>}</div>
       <div className="pl-workspace">
         <section className="pl-form-section" aria-label="Dados da simulação">
           <div className="pl-tabs" role="tablist" aria-label="Etapas da simulação">{tabs.map(([key, Icon, label]) => <button key={key} type="button" role="tab" id={`pr-tab-${key}`} aria-selected={tab === key} aria-controls={`pr-panel-${key}`} tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)} onKeyDown={event => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) { event.preventDefault(); const next = event.key === 'Home' ? 'company' : event.key === 'End' ? 'products' : tab === 'company' ? 'products' : 'company'; setTab(next); document.getElementById(`pr-tab-${next}`)?.focus(); } }}><Icon size={17} />{label}</button>)}</div>
           <div role="tabpanel" id="pr-panel-company" aria-labelledby="pr-tab-company" hidden={tab !== 'company'}>
             <div className="pl-section-heading"><span>01</span><h2>Dados da empresa</h2></div>
+            {portal ? <div className="pl-classification" data-testid="tax-config"><strong>{REGIMES.find(item => item.id === regime)?.label}</strong><p>{ACTIVITIES.find(item => item.id === company.activityId)?.label}{credits || regime === 'simples' ? '' : ` · DAS de ${brl(Number(company.meiDas))} por mês`}{regime === 'presumido' ? ` · ICMS de ${percent(Number(company.icms) / 100)}` : ''}{regime === 'simples' || regime === 'hibrido' ? ` · receita de 12 meses: ${brl(Number(company.revenue12))}` : ''}</p><p>Configurado pela sua contabilidade. Se algo mudou, avise o escritório.</p></div> : <>
             <label className="pl-field"><span>Regime de tributação <b aria-label="obrigatório">*</b></span><select value={regime} onChange={event => changeCompany('regime')(event.target.value)}><option value="">Selecione o regime</option>{REGIMES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
             {regime === 'simples' && <div className="pl-classification"><strong>CBS e IBS dentro do DAS</strong><p>Em 2027 a CBS e o IBS ocupam no DAS o lugar do PIS e da COFINS. Quem compra de você aproveita crédito só dessa parte.</p></div>}
             {regime === 'hibrido' && <div className="pl-classification"><strong>CBS e IBS por fora do DAS · 10,5%</strong><p>O DAS fica menor e a CBS/IBS é destacada na nota, com crédito das suas compras. Quem compra de você aproveita o crédito integral.</p></div>}
@@ -102,6 +130,7 @@ export default function PricingCalculator() {
             {(regime === 'simples' || regime === 'hibrido') && <Field label="Receita bruta dos últimos 12 meses" value={company.revenue12} onChange={changeCompany('revenue12')} required hint="Define a faixa e a alíquota do Simples. Empresa nova: informe 0." />}
             {regime === 'mei' && <Field label="DAS mensal do MEI" value={company.meiDas} onChange={changeCompany('meiDas')} required hint={`Estimativa de 2027: ${brl(MEI_DAS_ESTIMATE)} (5% do salário mínimo previsto de ${brl(MINIMUM_WAGE_FORECAST)} + R$ 1,00 de ICMS). Ajuste quando sair a guia de 2027. Entra nas despesas fixas.`} />}
             {regime === 'presumido' && <Field label="Alíquota de ICMS da venda" kind="percent" value={company.icms} onChange={changeCompany('icms')} required hint="Alíquota que incide na sua venda. IRPJ e CSLL (2,28%) entram sozinhos; CBS/IBS de 10,5% são somados por fora, sem o ICMS na base." />}
+            </>}
             <Field label="Faturamento médio por mês" value={company.monthlyRevenue} onChange={changeCompany('monthlyRevenue')} required hint={credits ? 'Sem CBS/IBS. Usado para dividir as despesas fixas entre as vendas.' : 'Usado para dividir as despesas fixas entre as vendas.'} />
             <Field label="Despesas fixas por mês" value={company.fixedExpenses} onChange={changeCompany('fixedExpenses')} hint="Aluguel, salários e encargos, pró-labore, contador, internet, sistemas. Não inclua o custo dos produtos." />
             <button type="button" className="pl-button pl-primary pl-full" onClick={goToProducts}>Continuar <ArrowRight size={17} /></button>
@@ -124,11 +153,11 @@ export default function PricingCalculator() {
               </fieldset>)}
               {products.length < 50 && <button type="button" className="pl-button pl-secondary pl-full pr-add" onClick={addProduct}><Plus size={17} /> Adicionar produto</button>}
               <button type="submit" className="pl-button pl-primary pl-full" disabled={exporting}><Calculator size={18} /> Calcular preços</button>
-              <button type="button" className="pl-reset" onClick={reset}><RotateCcw size={15} /> Limpar dados</button>
+              {!portal && <button type="button" className="pl-reset" onClick={reset}><RotateCcw size={15} /> Limpar dados</button>}
             </form>
           </div>
           {error && <div className="pl-error" role="alert"><AlertTriangle size={18} /><span>{error}</span></div>}
-          <p className="pl-privacy"><ShieldCheck size={14} /> Os valores ficam só no seu navegador. Se você pedir a análise por IA, os números da simulação são enviados para a análise e não ficam gravados.</p>
+          <p className="pl-privacy"><ShieldCheck size={14} /> {portal ? 'O que você preenche fica salvo e pode ser visto pela sua contabilidade. Não repasse este link: quem o tiver consegue ver e alterar os dados.' : 'Os valores ficam só no seu navegador.'} Se você pedir a análise por IA, os números da simulação são enviados para a análise e não ficam gravados.</p>
         </section>
         <section className="pl-results" aria-label="Resultado da simulação" aria-live="polite">
           {!result ? <div className="pl-empty"><Calculator size={32} /><h2>Seus preços de venda</h2><p>Informe os dados da empresa e o custo de cada produto para ver o preço sugerido em 2027, o lucro e quanto precisa vender por mês.</p><div className="pl-empty-lines"><span>Preço sugerido<strong>—</strong></span><span>Lucro por unidade<strong>—</strong></span><span>Faturamento para pagar as despesas<strong>—</strong></span></div></div> : <>
