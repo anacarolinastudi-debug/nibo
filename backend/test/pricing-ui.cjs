@@ -55,11 +55,25 @@ async function main() {
     await first.getByRole('spinbutton', { name: /^Preço que você cobra/ }).fill('70');
     await page.getByRole('button', { name: 'Adicionar produto' }).click();
     const second = page.getByRole('group', { name: 'Produto 2' });
+    // O produto anterior vira uma linha resumida e o novo já abre pronto para digitar.
+    assert.match(await first.getByRole('button', { expanded: false }).textContent(), /Camiseta.*Custo R\$\s50,00 · margem 10%/);
+    assert.equal(await first.getByRole('spinbutton').count(), 0);
+    assert.equal(await page.evaluate(() => document.activeElement.id.startsWith('pr-name-')), true);
     await second.getByLabel('Nome do produto').fill('Boné 🧢');
     await second.getByRole('spinbutton', { name: /^Custo do produto/ }).fill('20');
     await second.getByRole('spinbutton', { name: /^Margem/ }).fill('20');
     await page.getByRole('button', { name: 'Calcular preços' }).click();
     await page.getByTestId('price-0').waitFor();
+    // Vários produtos: só o resumo; os detalhes abrem ao clicar.
+    assert.match(await page.getByTestId('product-0').getByRole('button').textContent(), /Camiseta.*Prejuízo no preço atual.*83,34.*8,34/);
+    assert.equal(await page.getByTestId('contribution-0').isVisible(), false);
+    await page.getByTestId('product-0').getByRole('button').click();
+    assert.equal(await page.getByTestId('contribution-0').isVisible(), true);
+    assert.equal(await page.getByTestId('contribution-1').isVisible(), false);
+    await page.getByRole('button', { name: 'Expandir todos os resultados' }).click();
+    assert.equal(await page.getByTestId('contribution-1').isVisible(), true);
+    await page.getByRole('button', { name: 'Recolher todos os resultados' }).click();
+    assert.equal(await page.getByTestId('contribution-0').isVisible(), false);
     assert.match(await page.getByTestId('tax-rate').textContent(), /^4%$/);
     assert.equal(await page.getByTestId('vat-rate').count(), 0);
     assert.match(await page.getByTestId('buyer-credit-0').textContent(), /0,52/);
@@ -88,6 +102,7 @@ async function main() {
     for (const expected of [/Camiseta/, /Boné/, /83,34/, /32,79/, /LUCRO POR UNIDADE/, /prejuízo/, /FATURAMENTO MÍNIMO/, /2027/, /Análise do cenário com IA/, /Revise o preço/, /Premissas/, /Fontes oficiais/]) assert.match(parsed.text, expected);
     assert.equal(downloaded.suggestedFilename(), 'precificacao-produtos-2027.pdf');
     // Alterar um dado apaga o resultado antigo.
+    await first.getByRole('button', { name: /Camiseta/, expanded: false }).click();
     await first.getByRole('spinbutton', { name: /^Margem/ }).fill('85');
     assert.equal(await page.getByTestId('price-0').count(), 0);
     assert.equal(await page.getByTestId('ai-analysis').count(), 0);
@@ -137,6 +152,32 @@ async function main() {
     await page.setViewportSize({ width: 390, height: 844 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.screenshot({ path: path.join(output, 'mobile.png'), fullPage: true });
+    // Lista grande: um produto recolhido e incompleto abre sozinho ao calcular.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const names = ['Boné', 'Calça jeans', 'Tênis de corrida masculino tamanho 42', 'Meia', 'Jaqueta', 'Cinto', 'Mochila'];
+    for (const [index, name] of names.entries()) {
+      await page.getByRole('button', { name: 'Adicionar produto' }).click();
+      const item = page.getByRole('group', { name: `Produto ${index + 2}` });
+      await item.getByLabel('Nome do produto').fill(name);
+      if (index !== 3) await item.getByRole('spinbutton', { name: /^Custo do produto/ }).fill(String(20 + index * 15));
+      await item.getByRole('spinbutton', { name: /^Margem/ }).fill('15');
+    }
+    const sock = page.getByRole('group', { name: 'Produto 5' });
+    assert.match(await sock.textContent(), /Falta informar custo/);
+    await page.getByRole('button', { name: 'Calcular preços' }).click();
+    assert.equal(await page.getByTestId('price-0').count(), 0);
+    assert.equal(await sock.getByRole('spinbutton', { name: /^Custo do produto/ }).evaluate(input => input === document.activeElement), true);
+    await sock.getByRole('spinbutton', { name: /^Custo do produto/ }).fill('8');
+    await page.getByRole('button', { name: 'Calcular preços' }).click();
+    await page.getByTestId('price-7').waitFor();
+    await page.getByRole('button', { name: 'Expandir todos os produtos' }).click();
+    await page.getByRole('button', { name: 'Recolher todos os produtos' }).click();
+    assert.equal(await page.getByTestId('price-7').isVisible(), true, 'abrir e fechar não apaga o resultado');
+    await page.getByTestId('product-2').getByRole('button').click();
+    await page.screenshot({ path: path.join(output, 'lista-desktop.png'), fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({ path: path.join(output, 'lista-mobile.png'), fullPage: true });
     await page.getByRole('button', { name: 'Limpar dados' }).click();
     assert.equal(await page.getByLabel('Regime de tributação').inputValue(), '');
     assert.equal(apiRequests.length, 0, 'public calculator must never call private APIs, even with an expired token');

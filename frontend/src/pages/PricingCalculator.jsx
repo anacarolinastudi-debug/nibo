@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Calculator, Building2, Package, Download, RotateCcw, ShieldCheck, ExternalLink, AlertTriangle, Check, Copy, Plus, Trash2, Sparkles } from 'lucide-react';
+import { flushSync } from 'react-dom';
+import { ArrowRight, Calculator, Building2, Package, Download, RotateCcw, ShieldCheck, ExternalLink, AlertTriangle, Check, Copy, Plus, Trash2, Sparkles, ChevronDown } from 'lucide-react';
 import { ACTIVITIES, ASSUMPTIONS, MEI_DAS_ESTIMATE, MINIMUM_WAGE_FORECAST, REGIMES, TAX_SOURCES, analysisSummary, calculatePricing } from '../utils/pricing';
 import './ProLaboreCalculator.css';
 import './PricingCalculator.css';
@@ -43,10 +44,24 @@ function Row({ label, value, total = false, id, minus = false }) {
   return <div className={`pl-row ${total ? 'pl-row-total' : ''}`}><span>{label}</span><strong data-testid={id}>{minus ? `− ${brl(value)}` : brl(value)}</strong></div>;
 }
 
+function productSummary(item) {
+  const missing = [item.cost === '' && 'custo', item.margin === '' && 'margem'].filter(Boolean);
+  if (missing.length) return { missing: true, text: `Falta informar ${missing.join(' e ')}` };
+  return { text: `Custo ${brl(Number(item.cost))} · margem ${percent(Number(item.margin) / 100)}` };
+}
+function ExpandAll({ ids, open, onChange, label }) {
+  const all = ids.every(id => open.has(id));
+  return <button type="button" className="pr-expand-all" onClick={() => onChange(new Set(all ? [] : ids))} aria-label={`${all ? 'Recolher' : 'Expandir'} todos os ${label}`}>{all ? 'Recolher todos' : 'Expandir todos'}</button>;
+}
+const toggled = (set, id) => { const next = new Set(set); if (!next.delete(id)) next.add(id); return next; };
+
 export default function PricingCalculator({ portal = null }) {
   const [company, setCompany] = useState(() => portal ? { ...initialCompany, ...taxFields(portal.config), monthlyRevenue: portal.data?.monthlyRevenue ?? '' } : initialCompany);
   const [expenses, setExpenses] = useState(() => startExpenses(portal?.data));
   const [products, setProducts] = useState(() => portal?.data?.products?.length ? portal.data.products.map(item => ({ ...newProduct(), ...item })) : [newProduct()]);
+  // Com vários produtos, cada um vira uma linha resumida que abre ao clicar (no formulário e no resultado).
+  const [openProducts, setOpenProducts] = useState(() => new Set(products.length === 1 ? [products[0].id] : []));
+  const [openResults, setOpenResults] = useState(() => new Set());
   const [tab, setTab] = useState('company');
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
@@ -81,7 +96,16 @@ export default function PricingCalculator({ portal = null }) {
   const addExpense = () => { setExpenses(list => [...list, newExpense()]); invalidate(); };
   const removeExpense = id => { setExpenses(list => list.filter(item => item.id !== id)); invalidate(); };
   const changeProduct = (id, name) => value => { setProducts(list => list.map(item => item.id === id ? { ...item, [name]: value } : item)); invalidate(); };
-  function addProduct() { setProducts(list => [...list, newProduct()]); invalidate(); }
+  function addProduct() {
+    const item = newProduct();
+    flushSync(() => { setProducts(list => [...list, item]); setOpenProducts(new Set([item.id])); invalidate(); });
+    document.getElementById(`pr-name-${item.id}`)?.focus();
+  }
+  // Campo com problema em produto recolhido: abre antes de o navegador apontar o erro.
+  function revealInvalid(event) {
+    const hidden = [...event.currentTarget.form.querySelectorAll('.pr-product-body[hidden]')].filter(body => body.querySelector(':invalid')).map(body => Number(body.dataset.product));
+    if (hidden.length) flushSync(() => setOpenProducts(current => new Set([...current, ...hidden])));
+  }
   function removeProduct(id) { setProducts(list => list.filter(item => item.id !== id)); invalidate(); }
   function goToProducts() {
     if (!company.regime) { setError('Selecione o regime de tributação da empresa.'); return; }
@@ -127,10 +151,12 @@ export default function PricingCalculator({ portal = null }) {
     try { await navigator.clipboard.writeText(`${window.location.origin}${PATH}`); setCopied(true); window.setTimeout(() => setCopied(false), 2500); }
     catch { setError('Não foi possível copiar o link. O endereço desta página pode ser compartilhado diretamente.'); }
   }
-  function reset() { setCompany(initialCompany); setExpenses(startExpenses()); setProducts([newProduct()]); invalidate(); setTab('company'); }
+  function reset() { const item = newProduct(); setCompany(initialCompany); setExpenses(startExpenses()); setProducts([item]); setOpenProducts(new Set([item.id])); invalidate(); setTab('company'); }
   const tabs = [['company', Building2, 'Empresa'], ['products', Package, 'Produtos']];
   const regime = company.regime;
   const credits = regime === 'presumido' || regime === 'hibrido';
+  const many = products.length > 1;
+  const productIds = products.map(item => item.id);
   const vat = result && result.company.vatRate > 0;
   return <div className="pl-page">
     <header className="pl-top"><div className="pl-container pl-top-inner"><a href={portal ? undefined : PATH} aria-label="Young Contábil · calculadora"><span className="pl-brand"><img src="/content/young-logo-official-v2.png" alt="Young Contábil" /></span></a><span className="pl-top-note"><ShieldCheck size={16} /> {portal ? 'Link exclusivo da sua empresa' : 'Acesso livre · sem cadastro'}</span></div></header>
@@ -166,9 +192,11 @@ export default function PricingCalculator({ portal = null }) {
           </div>
           <div role="tabpanel" id="pr-panel-products" aria-labelledby="pr-tab-products" hidden={tab !== 'products'}>
             <form onSubmit={simulate}>
-              <div className="pl-section-heading"><span>02</span><h2>Produtos</h2></div>
-              {products.map((item, index) => <fieldset key={item.id} className="pr-product" aria-label={`Produto ${index + 1}`}>
-                <div className="pr-product-head"><label className="pl-field"><span>Nome do produto</span><input value={item.name} onChange={event => changeProduct(item.id, 'name')(event.target.value)} placeholder={`Produto ${index + 1}`} maxLength={80} /></label>{products.length > 1 && <button type="button" className="pr-remove" onClick={() => removeProduct(item.id)} aria-label={`Remover ${item.name || `produto ${index + 1}`}`}><Trash2 size={16} /></button>}</div>
+              <div className="pl-section-heading"><span>02</span><h2>Produtos{many ? ` (${products.length})` : ''}</h2>{many && <ExpandAll ids={productIds} open={openProducts} onChange={setOpenProducts} label="produtos" />}</div>
+              {products.map((item, index) => { const open = openProducts.has(item.id), summary = productSummary(item); return <fieldset key={item.id} className="pr-product" aria-label={`Produto ${index + 1}`}>
+                <div className="pr-product-head"><button type="button" className="pr-toggle" aria-expanded={open} aria-controls={`pr-product-${item.id}`} onClick={() => setOpenProducts(current => toggled(current, item.id))}><ChevronDown size={18} /><span><b>{item.name.trim() || `Produto ${index + 1}`}</b><small className={summary.missing ? 'pr-missing' : ''}>{summary.text}</small></span></button>{many && <button type="button" className="pr-remove" onClick={() => removeProduct(item.id)} aria-label={`Remover ${item.name || `produto ${index + 1}`}`}><Trash2 size={16} /></button>}</div>
+                <div className="pr-product-body" id={`pr-product-${item.id}`} data-product={item.id} hidden={!open}>
+                <label className="pl-field"><span>Nome do produto</span><input id={`pr-name-${item.id}`} value={item.name} onChange={event => changeProduct(item.id, 'name')(event.target.value)} placeholder={`Produto ${index + 1}`} maxLength={80} /></label>
                 <div className="pr-grid">
                   <Field label="Custo do produto" value={item.cost} onChange={changeProduct(item.id, 'cost')} required hint="Valor pago na compra ou produção, por unidade." />
                   {credits && <Field label="Crédito de CBS/IBS da compra" value={item.credit} onChange={changeProduct(item.id, 'credit')} hint="Por unidade, destacado na nota do fornecedor." />}
@@ -179,9 +207,10 @@ export default function PricingCalculator({ portal = null }) {
                   <Field label="Preço que você cobra hoje" value={item.currentPrice} onChange={changeProduct(item.id, 'currentPrice')} hint="Opcional. Valor final pago pelo cliente." />
                   <Field label="Unidades vendidas por mês" kind="integer" value={item.quantity} onChange={changeProduct(item.id, 'quantity')} hint="Opcional. Melhora o ponto de equilíbrio." />
                 </div>
-              </fieldset>)}
+                </div>
+              </fieldset>; })}
               {products.length < 50 && <button type="button" className="pl-button pl-secondary pl-full pr-add" onClick={addProduct}><Plus size={17} /> Adicionar produto</button>}
-              <button type="submit" className="pl-button pl-primary pl-full" disabled={exporting}><Calculator size={18} /> Calcular preços</button>
+              <button type="submit" className="pl-button pl-primary pl-full" onClick={revealInvalid} disabled={exporting}><Calculator size={18} /> Calcular preços</button>
               {!portal && <button type="button" className="pl-reset" onClick={reset}><RotateCcw size={15} /> Limpar dados</button>}
             </form>
           </div>
@@ -192,9 +221,12 @@ export default function PricingCalculator({ portal = null }) {
           {!result ? <div className="pl-empty"><Calculator size={32} /><h2>Seus preços de venda</h2><p>Informe os dados da empresa e o custo de cada produto para ver o preço sugerido em 2027, o lucro e quanto precisa vender por mês.</p><div className="pl-empty-lines"><span>Preço sugerido<strong>—</strong></span><span>Lucro por unidade<strong>—</strong></span><span>Faturamento para pagar as despesas<strong>—</strong></span></div></div> : <>
             <div className="pl-result-head"><h2 id="pr-result-title" tabIndex={-1}>Seus preços de venda</h2><span>{result.company.regime.label.replace(/ \(.*\)$/, '')} · regras de {result.year}</span></div>
             <div className={`pr-summary ${vat ? 'pr-summary-3' : ''}`}><div><span>Impostos no preço</span><strong data-testid="tax-rate">{percent(result.company.insideRate)}</strong></div>{vat && <div><span>CBS/IBS por fora</span><strong data-testid="vat-rate">{percent(result.company.vatRate * result.company.vatBase)}</strong></div>}<div><span>Despesas fixas no preço</span><strong data-testid="fixed-rate">{percent(result.company.fixedRate)}</strong></div></div>
-            {result.products.map((item, index) => <article key={index} className="pr-result" data-testid={`product-${index}`}>
-              <h3>{item.name}</h3>
-              <div className="pl-main-result"><span>Preço de venda sugerido{vat ? ' · valor final ao cliente' : ''}</span><strong data-testid={`price-${index}`}>{brl(item.price)}</strong><p>{vat ? <>{brl(item.net)} do produto + <span data-testid={`vat-${index}`}>{brl(item.vat)}</span> de CBS/IBS destacados na nota · </> : null}markup de {item.markup.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}× sobre o custo</p></div>
+            {many && <div className="pr-list-head"><span>{result.products.length} produtos · clique para ver os detalhes</span><ExpandAll ids={productIds} open={openResults} onChange={setOpenResults} label="resultados" /></div>}
+            {many && <div className="pr-columns" aria-hidden="true"><span>Produto</span><span>{vat ? 'Preço final' : 'Preço sugerido'}</span><span>Lucro por un.</span></div>}
+            {result.products.map((item, index) => { const id = products[index].id, open = !many || openResults.has(id); return <article key={id} className={many ? 'pr-result pr-result-compact' : 'pr-result'} data-testid={`product-${index}`}>
+              {many ? <h3><button type="button" className="pr-result-toggle" aria-expanded={open} aria-controls={`pr-result-${id}`} onClick={() => setOpenResults(current => toggled(current, id))}><span className="pr-result-name"><ChevronDown size={17} /><span>{item.name}{item.current?.profit < 0 && <em>Prejuízo no preço atual</em>}</span></span><strong data-testid={`price-${index}`} aria-label={`Preço sugerido ${brl(item.price)}`}>{brl(item.price)}</strong><span className="pr-result-profit" aria-label={`Lucro por unidade ${brl(item.profit)}`}>{brl(item.profit)}</span></button></h3> : <h3>{item.name}</h3>}
+              <div className="pr-result-body" id={`pr-result-${id}`} hidden={!open}>
+              <div className="pl-main-result">{!many && <><span>Preço de venda sugerido{vat ? ' · valor final ao cliente' : ''}</span><strong data-testid={`price-${index}`}>{brl(item.price)}</strong></>}<p>{vat ? <>{brl(item.net)} do produto + <span data-testid={`vat-${index}`}>{brl(item.vat)}</span> de CBS/IBS destacados na nota · </> : null}markup de {item.markup.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}× sobre o custo</p></div>
               <div className="pl-breakdown">
                 <Row label="Custo do produto" value={item.cost} />
                 {item.credit > 0 && <Row label="Crédito de CBS/IBS da compra" value={item.credit} minus />}
@@ -210,7 +242,8 @@ export default function PricingCalculator({ portal = null }) {
               {result.company.buyerCreditRate > 0 && <p className="pr-credit">Crédito de CBS/IBS para empresa que compra de você: <b data-testid={`buyer-credit-${index}`}>{brl(item.buyerCredit)}</b> por unidade{result.company.regime.id === 'simples' ? ' (só a parte paga no DAS)' : ''}.</p>}
               {result.company.totalFixed > 0 && <p className="pl-factor">Para pagar as despesas fixas vendendo só este produto: <b data-testid={`units-${index}`}>{item.breakEvenUnits.toLocaleString('pt-BR')} unidades por mês</b> ({brl(item.breakEvenRevenue)}{vat ? ' sem CBS/IBS' : ''}).</p>}
               {item.current && <div className={`pr-current ${item.current.profit < 0 ? 'pl-warning' : ''}`}><span>No preço atual de {brl(item.current.price)}</span><strong data-testid={`current-profit-${index}`}>{item.current.profit < 0 ? 'Prejuízo' : 'Lucro'} de {brl(Math.abs(item.current.profit))} por unidade · {percent(item.current.profitRate)}</strong></div>}
-            </article>)}
+              </div>
+            </article>; })}
             {result.company.totalFixed > 0 && <div className="pl-tax-total pr-breakeven"><div><span>Faturamento mínimo para pagar as despesas</span><strong data-testid="break-even">{brl(result.breakEvenRevenue)}</strong></div><p>Despesas fixas de {brl(result.company.totalFixed)}{result.company.extraFixed ? ' (com o DAS do MEI)' : ''} ÷ margem de contribuição de {percent(result.contributionRate)}{result.products.length > 1 ? (result.mix === 'quantity' ? ', pelas unidades vendidas de cada produto' : ', pela média dos produtos') : ''}{vat ? '. Valor sem CBS/IBS' : ''}. Abaixo disso a empresa tem prejuízo.</p></div>}
             {result.warnings.map(warning => <div key={warning} className="pl-warning pl-warning-block"><AlertTriangle size={17} /><p>{warning}</p></div>)}
             <section className="pr-ai" aria-label="Análise com inteligência artificial">
