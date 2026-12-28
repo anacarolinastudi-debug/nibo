@@ -6,8 +6,8 @@ const { requireAuth, requireRole } = require('../middleware/auth');
 const amount = z.number().finite().min(0).max(100000000);
 // Dados tributários: só o escritório altera. Guarda apenas o que o regime usa.
 const configSchema = z.discriminatedUnion('regime', [
-  z.object({ regime: z.literal('simples'), activityId: z.enum(['commerce', 'industry']), revenue12: amount.max(3600000) }),
-  z.object({ regime: z.literal('hibrido'), activityId: z.enum(['commerce', 'industry']), revenue12: amount.max(3600000) }),
+  z.object({ regime: z.literal('simples'), activityId: z.enum(['commerce', 'industry']), simplesRate: z.number().finite().positive().max(33) }),
+  z.object({ regime: z.literal('hibrido'), activityId: z.enum(['commerce', 'industry']), simplesRate: z.number().finite().positive().max(33) }),
   z.object({ regime: z.literal('mei'), activityId: z.enum(['commerce', 'industry']), meiDas: amount.min(0.01).max(10000) }),
   z.object({ regime: z.literal('presumido'), activityId: z.enum(['commerce', 'industry']), icms: z.number().finite().min(0).max(99.99) }),
 ]);

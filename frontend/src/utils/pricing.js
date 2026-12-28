@@ -34,7 +34,7 @@ export const PRESUMIDO_INCOME = { irpj: .08 * .15, csll: .12 * .09 };
 export const ASSUMPTIONS = [
   'Estimativa de preço para venda de mercadorias no mercado interno, com as regras tributárias de 2027. Não é enquadramento fiscal definitivo.',
   'Em 2027 o PIS e a COFINS acabam e entra a CBS de 10,4% (referência de 10,5% aprovada pelo Senado, menos 0,1 ponto), mais o IBS de teste de 0,1%. O IPI fica zerado, exceto para produtos da Zona Franca de Manaus.',
-  'Simples Nacional: alíquota efetiva pela receita dos últimos 12 meses no Anexo I (comércio) ou II (indústria), até R$ 3.600.000,00. A CBS e o IBS ficam dentro do DAS, no lugar do PIS e da COFINS. Quem compra de você aproveita crédito só da parte paga no DAS.',
+  'Simples Nacional: alíquota efetiva informada pela contabilidade ou calculada pela receita dos últimos 12 meses no Anexo I (comércio) ou II (indústria), até R$ 3.600.000,00. A CBS e o IBS ficam dentro do DAS, no lugar do PIS e da COFINS. Quem compra de você aproveita crédito só da parte paga no DAS.',
   'Simples híbrido: a parte de CBS/IBS sai do DAS (15,5% do DAS no comércio e 14% na indústria) e a CBS/IBS é cobrada por fora, com crédito das compras. Quem compra de você aproveita o crédito integral.',
   'Lucro Presumido: IRPJ 1,2% e CSLL 1,08% sobre a venda sem IBS/CBS, mais o ICMS informado. CBS/IBS por fora, calculados sem o ICMS na base, com crédito das compras. Não inclui IPI, adicional de IRPJ, DIFAL nem substituição tributária.',
   `MEI: imposto mensal fixo, somado às despesas fixas. O valor de 2027 depende do novo salário mínimo (previsão de R$ ${MINIMUM_WAGE_FORECAST.toLocaleString('pt-BR')}); confira o valor da guia.`,
@@ -87,8 +87,11 @@ export function companyTaxes(input) {
   // insideRate: imposto que sai do preço sem IBS/CBS. vatRate × vatBase: IBS/CBS somados por fora.
   let insideRate = 0, vatRate = 0, vatBase = 1, buyerCreditRate = 0, credits = false, extraFixed = 0, detail;
   if (regime.id === 'simples' || regime.id === 'hibrido') {
-    const revenue12 = money(input.revenue12, 'Receita dos últimos 12 meses');
-    const rate = simplesRate(revenue12, activity.annex);
+    // No cadastro da empresa o contador informa a alíquota efetiva; na calculadora aberta ela vem da receita de 12 meses.
+    const informed = !blank(input.simplesRate);
+    if (informed && !(input.simplesRate > 0)) throw new Error('Alíquota do Simples: informe um percentual maior que zero.');
+    const revenue12 = informed ? null : money(input.revenue12, 'Receita dos últimos 12 meses');
+    const rate = informed ? { band: null, nominal: null, deduction: null, effective: percent(input.simplesRate, 'Alíquota do Simples') } : simplesRate(revenue12, activity.annex);
     const share = SIMPLES_VAT_SHARE[activity.annex];
     detail = { revenue12, annex: activity.annex, share, ...rate };
     if (regime.id === 'simples') {

@@ -73,8 +73,9 @@ export async function createPricingPdf(result, analysis = null, companyName = ''
   const { company } = result;
   line(`${company.regime.label} | ${company.activity.label}`, 12, true);
   const vat = company.vatRate > 0;
-  if (company.regime.id === 'simples') line(`Receita dos últimos 12 meses ${money(company.detail.revenue12)} | Anexo ${company.detail.annex}, faixa ${company.detail.band} | alíquota efetiva ${pct(company.insideRate)}, com CBS/IBS dentro do DAS`, 10);
-  if (company.regime.id === 'hibrido') line(`Receita dos últimos 12 meses ${money(company.detail.revenue12)} | Anexo ${company.detail.annex}, faixa ${company.detail.band} | DAS sem CBS/IBS ${pct(company.insideRate)} + CBS/IBS por fora ${pct(company.vatRate)}`, 10);
+  const simplesOrigin = company.detail.band ? `Receita dos últimos 12 meses ${money(company.detail.revenue12)} | Anexo ${company.detail.annex}, faixa ${company.detail.band}` : 'Alíquota informada pela contabilidade';
+  if (company.regime.id === 'simples') line(`${simplesOrigin} | alíquota efetiva ${pct(company.insideRate)}, com CBS/IBS dentro do DAS`, 10);
+  if (company.regime.id === 'hibrido') line(`${simplesOrigin} | DAS sem CBS/IBS ${pct(company.insideRate)} + CBS/IBS por fora ${pct(company.vatRate)}`, 10);
   if (company.regime.id === 'mei') line(`DAS do MEI de ${money(company.detail.das)} por mês, somado às despesas fixas.`, 10);
   if (company.regime.id === 'presumido') line(`IRPJ 1,2% + CSLL 1,08% + ICMS ${pct(company.detail.icms)} = ${pct(company.insideRate)} no preço | CBS 10,4% + IBS 0,1% por fora, sem o ICMS na base (${pct(company.vatRate * company.vatBase)} do preço)`, 10);
   line(`Faturamento médio ${money(company.monthlyRevenue)} por mês | despesas fixas ${money(company.totalFixed)} (${pct(company.fixedRate)} do faturamento)`, 10);

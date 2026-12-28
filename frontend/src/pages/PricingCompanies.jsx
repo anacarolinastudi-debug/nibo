@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import FirmHeader from '../components/FirmHeader';
 import NiboRail from '../components/NiboRail';
 import ContentMenuLink from '../components/ContentMenuLink';
-import { ACTIVITIES, MEI_DAS_ESTIMATE, REGIMES } from '../utils/pricing';
+import { ACTIVITIES, MEI_DAS_ESTIMATE, REGIMES, simplesRate } from '../utils/pricing';
 
 // Empresas da calculadora de precificação: o escritório define os tributos e
 // manda o link; o cliente preenche e os dados ficam salvos no sistema.
@@ -16,10 +16,15 @@ const linkOf = company => `${window.location.origin}/minha-precificacao/${compan
 const when = value => value ? new Date(value).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', dateStyle: 'short', timeStyle: 'short' }) : null;
 const brl = value => Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const errorText = (error, fallback) => error.response?.data?.error || fallback;
+// Cadastros antigos guardavam a receita de 12 meses: mostra a alíquota equivalente.
+function currentRate(config) {
+  if (config.simplesRate !== undefined) return config.simplesRate;
+  return Math.round(simplesRate(config.revenue12, ACTIVITIES.find(item => item.id === config.activityId).annex).effective * 1000000) / 10000;
+}
 function taxDetail(config) {
   if (config.regime === 'mei') return `DAS ${brl(config.meiDas)}`;
   if (config.regime === 'presumido') return `ICMS ${config.icms.toLocaleString('pt-BR')}%`;
-  return `Receita 12 meses ${brl(config.revenue12)}`;
+  return `Alíquota ${currentRate(config).toLocaleString('pt-BR', { maximumFractionDigits: 4 })}%`;
 }
 
 export default function PricingCompanies() {
@@ -111,7 +116,7 @@ function Hub() {
 function CompanyDialog({ company, clients, onClose, onSaved }) {
   const config = company.config || {};
   const text = value => value === undefined ? '' : String(value);
-  const [form, setForm] = useState({ clientId: company.clientId || '', name: company.name || '', regime: config.regime || '', activityId: config.activityId || '', revenue12: text(config.revenue12), icms: text(config.icms), meiDas: text(config.meiDas ?? MEI_DAS_ESTIMATE) });
+  const [form, setForm] = useState({ clientId: company.clientId || '', name: company.name || '', regime: config.regime || '', activityId: config.activityId || '', simplesRate: ['simples', 'hibrido'].includes(config.regime) ? text(currentRate(config)) : '', icms: text(config.icms), meiDas: text(config.meiDas ?? MEI_DAS_ESTIMATE) });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const set = (key, value) => setForm(current => ({ ...current, [key]: value }));
@@ -121,7 +126,7 @@ function CompanyDialog({ company, clients, onClose, onSaved }) {
   }
   async function submit(event) {
     event.preventDefault(); setSaving(true); setError('');
-    const extra = form.regime === 'mei' ? { meiDas: Number(form.meiDas) } : form.regime === 'presumido' ? { icms: Number(form.icms) } : { revenue12: Number(form.revenue12) };
+    const extra = form.regime === 'mei' ? { meiDas: Number(form.meiDas) } : form.regime === 'presumido' ? { icms: Number(form.icms) } : { simplesRate: Number(form.simplesRate) };
     const body = { name: form.name, clientId: form.clientId || null, config: { regime: form.regime, activityId: form.activityId, ...extra } };
     try { onSaved((company.id ? await api.put(`/pricing/companies/${company.id}`, body) : await api.post('/pricing/companies', body)).data); }
     catch (failure) { setError(errorText(failure, 'Não foi possível salvar. Tente novamente.')); setSaving(false); }
@@ -136,7 +141,7 @@ function CompanyDialog({ company, clients, onClose, onSaved }) {
       <label className="block">Nome da empresa<input className={input} required minLength={2} maxLength={120} value={form.name} onChange={event => set('name', event.target.value)} /></label>
       <label className="block">Regime de tributação<select className={input} required value={form.regime} onChange={event => set('regime', event.target.value)}><option value="">Selecione</option>{REGIMES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
       <label className="block">Tipo de atividade<select className={input} required value={form.activityId} onChange={event => set('activityId', event.target.value)}><option value="">Selecione</option>{ACTIVITIES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
-      {(form.regime === 'simples' || form.regime === 'hibrido') && <label className="block">Receita bruta dos últimos 12 meses (R$)<input className={input} type="number" min="0" max="3600000" step="0.01" required value={form.revenue12} onChange={event => set('revenue12', event.target.value)} /><small className="text-[#68737a]">Define a faixa do Simples. Atualize de tempos em tempos. Empresa nova: 0.</small></label>}
+      {(form.regime === 'simples' || form.regime === 'hibrido') && <label className="block">Alíquota efetiva do Simples (%)<input className={input} type="number" min="0.0001" max="33" step="0.0001" required value={form.simplesRate} onChange={event => set('simplesRate', event.target.value)} /><small className="text-[#68737a]">{form.regime === 'hibrido' ? 'Informe a alíquota cheia do DAS: o sistema tira a parte de CBS/IBS.' : 'A alíquota do DAS que a empresa paga hoje. Atualize quando ela mudar de faixa.'}</small></label>}
       {form.regime === 'presumido' && <label className="block">Alíquota de ICMS da venda (%)<input className={input} type="number" min="0" max="99.99" step="0.01" required value={form.icms} onChange={event => set('icms', event.target.value)} /></label>}
       {form.regime === 'mei' && <label className="block">DAS mensal do MEI (R$)<input className={input} type="number" min="0.01" max="10000" step="0.01" required value={form.meiDas} onChange={event => set('meiDas', event.target.value)} /><small className="text-[#68737a]">O valor sugerido é uma estimativa para 2027. Confira na guia.</small></label>}
       {error && <p role="alert" className="rounded border border-red-200 bg-red-50 px-3 py-2 text-red-700">{error}</p>}

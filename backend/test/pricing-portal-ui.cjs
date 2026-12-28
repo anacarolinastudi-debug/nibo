@@ -113,19 +113,35 @@ async function main() {
     await office.screenshot({ path: path.join(output, 'escritorio-lista.png') });
     await office.getByRole('button', { name: 'Editar Loja da Maria' }).click();
     await office.getByLabel('Regime de tributação').selectOption('simples');
-    await office.getByLabel(/Receita bruta/).fill('120000');
+    assert.equal(await office.getByLabel(/Receita bruta/).count(), 0);
+    await office.getByLabel(/Alíquota efetiva do Simples/).fill('6.5');
+    await office.screenshot({ path: path.join(output, 'escritorio-simples.png') });
     await office.getByRole('button', { name: 'Salvar' }).click();
     await office.getByText('Simples Nacional', { exact: false }).first().waitFor();
     await client.getByRole('spinbutton', { name: 'Aluguel' }).fill('2000');
-    await client.getByTestId('tax-config').filter({ hasText: /Simples Nacional/ }).waitFor();
+    await client.getByTestId('tax-config').filter({ hasText: /Simples Nacional.*alíquota de 6,5%/ }).waitFor();
+    await client.getByRole('tab', { name: 'Produtos' }).click();
+    await client.getByRole('button', { name: 'Calcular preços' }).click();
+    assert.match(await client.getByTestId('tax-rate').textContent(), /^6,5%$/);
+    const simplesPdf = client.waitForEvent('download');
+    await client.getByRole('button', { name: 'Baixar preços em PDF' }).click();
+    assert.match((await parsePdf(fs.readFileSync(await (await simplesPdf).path()))).text, /informada pela contabilidade/);
     assert.equal(db.rows[0].data.fixedExpenses, '3000');
 
     // Dados salvos antes da lista existir (só o total) continuam valendo.
     await status().filter({ hasText: /Salvo em/ }).waitFor();
+    db.rows[0].config = { regime: 'simples', activityId: 'industry', revenue12: 0 }; // cadastro antigo
     delete db.rows[0].data.expenses; db.rows[0].data.fixedExpenses = '5000';
     await client.goto(link);
     assert.equal(await client.getByRole('spinbutton', { name: 'Valor de Total informado antes' }).inputValue(), '5000');
     assert.match(await client.getByTestId('expenses-total').textContent(), /5\.000,00/);
+
+    await client.getByTestId('tax-config').filter({ hasText: /receita de 12 meses/ }).waitFor();
+    await office.reload();
+    await office.getByText(/Alíquota 4,5%/).waitFor();
+    await office.getByRole('button', { name: 'Editar Loja da Maria' }).click();
+    assert.equal(await office.getByLabel(/Alíquota efetiva do Simples/).inputValue(), '4.5');
+    await office.getByRole('button', { name: 'Cancelar' }).click();
 
     office.on('dialog', dialog => dialog.accept());
     await office.getByRole('button', { name: 'Desativar o link de Loja da Maria' }).click();

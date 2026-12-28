@@ -85,7 +85,8 @@ test('office routes need staff login and never cross offices', () => serve(async
   assert.equal((await call('DELETE', `/pricing/companies/${body.id}`, null, other)).status, 404);
   assert.equal(db.rows.length, 1);
   assert.equal((await call('DELETE', `/pricing/companies/${body.id}`, null, token('firm-a'))).status, 204);
-  for (const config of [{ regime: 'simples', activityId: 'commerce' }, { regime: 'presumido', activityId: 'commerce', icms: 100 }, { regime: 'real', activityId: 'commerce' }, { regime: 'simples', activityId: 'commerce', revenue12: 3600001 }]) {
+  assert.deepEqual((await call('POST', '/pricing/companies', { ...company, config: { regime: 'simples', activityId: 'industry', simplesRate: 6.728 } }, token('firm-a'))).body.config, { regime: 'simples', activityId: 'industry', simplesRate: 6.728 });
+  for (const config of [{ regime: 'simples', activityId: 'commerce' }, { regime: 'presumido', activityId: 'commerce', icms: 100 }, { regime: 'real', activityId: 'commerce' }, { regime: 'simples', activityId: 'commerce', simplesRate: 0 }, { regime: 'hibrido', activityId: 'commerce', simplesRate: 34 }]) {
     assert.equal((await call('POST', '/pricing/companies', { ...company, config }, token('firm-a'))).status, 400);
   }
 }));
