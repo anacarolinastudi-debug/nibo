@@ -14,7 +14,7 @@ async function loadLogo(pdf) {
 
 const TAX_LABEL = { simples: 'DAS do Simples', hibrido: 'DAS sem CBS/IBS', mei: 'Impostos', presumido: 'IRPJ, CSLL e ICMS' };
 
-export async function createPricingPdf(result, analysis = null, companyName = '') {
+export async function createPricingPdf(result, companyName = '') {
   const { PDFDocument, StandardFonts, rgb, pushGraphicsState, popGraphicsState, rectangle, clip, endPath } = await import('pdf-lib');
   const pdf = await PDFDocument.create();
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
@@ -110,14 +110,6 @@ export async function createPricingPdf(result, analysis = null, companyName = ''
   if (company.totalFixed > 0) line(`FATURAMENTO MÍNIMO PARA PAGAR AS DESPESAS: ${money(result.breakEvenRevenue)} por mês (margem de contribuição de ${pct(result.contributionRate)}).`, 11, true, navy);
   for (const warning of result.warnings) line(`ATENÇÃO: ${warning}`, 10, true);
   line('Preço sem CBS/IBS = (custo - crédito da compra + frete e outros custos) ÷ (1 - impostos no preço - despesas fixas - margem - cartão e comissão), arredondado para cima no centavo. Cartão e comissão incidem sobre o valor final.', 9, false, muted);
-  if (analysis) {
-    y -= 6;
-    line('Análise do cenário com IA', 13, true, navy);
-    line(analysis.summary, 10);
-    for (const point of analysis.points) { line(point.title, 10, true); line(point.text, 10); }
-    for (const caution of analysis.cautions) line(caution, 9, false, muted);
-    line('Texto gerado por inteligência artificial, apenas como orientação. Pode conter erros.', 8, false, muted);
-  }
   nextPage();
   line('Premissas e limites da estimativa', 16, true, navy);
   for (const note of ASSUMPTIONS) line(`- ${note}`, 10);

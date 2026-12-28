@@ -120,14 +120,6 @@ test('rejects invalid inputs and percentages that reach 100 percent', async () =
   assert.throws(() => calculatePricing({ ...base, products: Array.from({ length: 51 }, () => product) }), /50/);
 });
 
-test('analysis summary carries only simulation numbers', async () => {
-  const { calculatePricing, analysisSummary } = await engine;
-  const summary = analysisSummary(calculatePricing({ ...base, regime: 'hibrido', products: [{ ...product, currentPrice: 70 }] }));
-  assert.equal(summary.year, 2027); assert.equal(summary.vatOutsidePercent, 10.5); assert.equal(summary.products[0].suggestedPrice, 91.96);
-  assert.equal(summary.products[0].currentPrice, 70);
-  assert.deepEqual(Object.keys(summary).sort(), ['activity', 'breakEvenRevenue', 'buyerCreditPercent', 'contributionMarginPercent', 'fixedExpenses', 'fixedRatePercent', 'icmsPercent', 'monthlyRevenue', 'products', 'regime', 'simplesBand', 'taxInPricePercent', 'vatOutsidePercent', 'warnings', 'year']);
-});
-
 test('Simples rate informed by the accountant replaces the 12-month revenue', async () => {
   const { calculatePricing } = await engine;
   const input = { ...base, activityId: 'industry', revenue12: undefined, simplesRate: 6.728 };

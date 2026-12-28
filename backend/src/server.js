@@ -84,7 +84,6 @@ app.use('/api/contracts', require('./routes/contracts.routes'));
 // Precificação: cadastro pelo escritório (com login) e preenchimento pelo cliente (link secreto).
 app.use('/api/pricing', withModule('precificacao'), require('./routes/pricing.routes').createStaffRouter());
 app.use('/api/public/pricing', require('./routes/pricing.routes').createClientRouter());
-app.use('/api/public', require('./routes/public.routes').createPublicRouter());
 
 // Precisa ser o último middleware
 app.use(errorHandler);

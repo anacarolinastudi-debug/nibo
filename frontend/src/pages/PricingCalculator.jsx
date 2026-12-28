@@ -1,12 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowRight, Calculator, Building2, Package, Download, RotateCcw, ShieldCheck, ExternalLink, AlertTriangle, Check, Copy, Plus, Trash2, Sparkles, ChevronDown } from 'lucide-react';
-import { ACTIVITIES, ASSUMPTIONS, MEI_DAS_ESTIMATE, MINIMUM_WAGE_FORECAST, REGIMES, TAX_SOURCES, analysisSummary, calculatePricing } from '../utils/pricing';
+import { ArrowRight, Calculator, Building2, Package, Download, RotateCcw, ShieldCheck, ExternalLink, AlertTriangle, Check, Copy, Plus, Trash2, ChevronDown } from 'lucide-react';
+import { ACTIVITIES, ASSUMPTIONS, MEI_DAS_ESTIMATE, MINIMUM_WAGE_FORECAST, REGIMES, TAX_SOURCES, calculatePricing } from '../utils/pricing';
 import './ProLaboreCalculator.css';
 import './PricingCalculator.css';
 
 const PATH = '/calculadora-precificacao';
-const API = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
 let nextId = 1;
 const newProduct = () => ({ id: nextId++, name: '', cost: '', credit: '', variable: '', card: '', commission: '', margin: '', currentPrice: '', quantity: '' });
 const initialCompany = { regime: '', activityId: '', revenue12: '', monthlyRevenue: '', icms: '', meiDas: String(MEI_DAS_ESTIMATE) };
@@ -67,11 +66,8 @@ export default function PricingCalculator({ portal = null }) {
   const [error, setError] = useState('');
   const [exporting, setExporting] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [analysis, setAnalysis] = useState(null);
-  const [analyzing, setAnalyzing] = useState(false);
-  const [analysisError, setAnalysisError] = useState('');
   useEffect(() => { const old = document.title; document.title = 'Calculadora de preço de venda 2027 | Young Contábil'; return () => { document.title = old; }; }, []);
-  const invalidate = () => { setResult(null); setError(''); setAnalysis(null); setAnalysisError(''); };
+  const invalidate = () => { setResult(null); setError(''); };
   const config = portal?.config;
   const firstConfig = useRef(config);
   useEffect(() => {
@@ -120,27 +116,16 @@ export default function PricingCalculator({ portal = null }) {
         ...company, simplesRate: number(company.simplesRate ?? ''), revenue12: number(company.revenue12), monthlyRevenue: number(company.monthlyRevenue), fixedExpenses: totalExpenses, icms: number(company.icms), meiDas: number(company.meiDas),
         products: products.map((item, index) => ({ name: item.name.trim() || `Produto ${index + 1}`, cost: number(item.cost), credit: number(item.credit), variable: number(item.variable) ?? 0, card: number(item.card), commission: number(item.commission), margin: number(item.margin), currentPrice: number(item.currentPrice), quantity: number(item.quantity) })),
       });
-      setResult(calculation); setError(''); setAnalysis(null); setAnalysisError('');
+      setResult(calculation); setError('');
       window.requestAnimationFrame(() => document.getElementById('pr-result-title')?.focus({ preventScroll: true }));
     } catch (failure) { setResult(null); setError(failure.message); }
-  }
-  async function analyze() {
-    if (!result || analyzing) return;
-    setAnalyzing(true); setAnalysisError('');
-    try {
-      const response = await fetch(`${API}/public/pricing-analysis`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ summary: analysisSummary(result) }) });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error || 'A análise por IA não está disponível agora.');
-      setAnalysis(body);
-    } catch (failure) { setAnalysisError(failure.message && !/fetch/i.test(failure.message) ? failure.message : 'Não foi possível falar com a IA. Tente novamente.'); }
-    finally { setAnalyzing(false); }
   }
   async function download() {
     if (!result || exporting) return;
     setExporting(true); setError('');
     try {
       const { createPricingPdf } = await import('../utils/pricingPdf');
-      const blob = await createPricingPdf(result, analysis, portal?.name);
+      const blob = await createPricingPdf(result, portal?.name);
       const url = URL.createObjectURL(blob); const link = document.createElement('a');
       link.href = url; link.download = 'precificacao-produtos-2027.pdf'; link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 30000);
@@ -167,7 +152,7 @@ export default function PricingCalculator({ portal = null }) {
           <div className="pl-tabs" role="tablist" aria-label="Etapas da simulação">{tabs.map(([key, Icon, label]) => <button key={key} type="button" role="tab" id={`pr-tab-${key}`} aria-selected={tab === key} aria-controls={`pr-panel-${key}`} tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)} onKeyDown={event => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) { event.preventDefault(); const next = event.key === 'Home' ? 'company' : event.key === 'End' ? 'products' : tab === 'company' ? 'products' : 'company'; setTab(next); document.getElementById(`pr-tab-${next}`)?.focus(); } }}><Icon size={17} />{label}</button>)}</div>
           <div role="tabpanel" id="pr-panel-company" aria-labelledby="pr-tab-company" hidden={tab !== 'company'}>
             <div className="pl-section-heading"><span>01</span><h2>Dados da empresa</h2></div>
-            {portal ? <div className="pl-classification" data-testid="tax-config"><strong>{REGIMES.find(item => item.id === regime)?.label}</strong><p>{ACTIVITIES.find(item => item.id === company.activityId)?.label}{credits || regime === 'simples' ? '' : ` · DAS de ${brl(Number(company.meiDas))} por mês`}{regime === 'presumido' ? ` · ICMS de ${percent(Number(company.icms) / 100)}` : ''}{regime === 'simples' || regime === 'hibrido' ? (company.simplesRate ? ` · alíquota de ${percent(Number(company.simplesRate) / 100)}` : ` · receita de 12 meses: ${brl(Number(company.revenue12))}`) : ''}</p><p>Configurado pela sua contabilidade. Se algo mudou, avise o escritório.</p></div> : <>
+            {!portal && <>
             <label className="pl-field"><span>Regime de tributação <b aria-label="obrigatório">*</b></span><select value={regime} onChange={event => changeCompany('regime')(event.target.value)}><option value="">Selecione o regime</option>{REGIMES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
             {regime === 'simples' && <div className="pl-classification"><strong>CBS e IBS dentro do DAS</strong><p>Em 2027 a CBS e o IBS ocupam no DAS o lugar do PIS e da COFINS. Quem compra de você aproveita crédito só dessa parte.</p></div>}
             {regime === 'hibrido' && <div className="pl-classification"><strong>CBS e IBS por fora do DAS · 10,5%</strong><p>O DAS fica menor e a CBS/IBS é destacada na nota, com crédito das suas compras. Quem compra de você aproveita o crédito integral.</p></div>}
@@ -215,7 +200,7 @@ export default function PricingCalculator({ portal = null }) {
             </form>
           </div>
           {error && <div className="pl-error" role="alert"><AlertTriangle size={18} /><span>{error}</span></div>}
-          <p className="pl-privacy"><ShieldCheck size={14} /> {portal ? 'O que você preenche fica salvo e pode ser visto pela sua contabilidade. Não repasse este link: quem o tiver consegue ver e alterar os dados.' : 'Os valores ficam só no seu navegador.'} Se você pedir a análise por IA, os números da simulação são enviados para a análise e não ficam gravados.</p>
+          <p className="pl-privacy"><ShieldCheck size={14} /> {portal ? 'O que você preenche fica salvo e pode ser visto pela sua contabilidade. Não repasse este link: quem o tiver consegue ver e alterar os dados.' : 'Os valores ficam só no seu navegador.'}</p>
         </section>
         <section className="pl-results" aria-label="Resultado da simulação" aria-live="polite">
           {!result ? <div className="pl-empty"><Calculator size={32} /><h2>Seus preços de venda</h2><p>Informe os dados da empresa e o custo de cada produto para ver o preço sugerido em 2027, o lucro e quanto precisa vender por mês.</p><div className="pl-empty-lines"><span>Preço sugerido<strong>—</strong></span><span>Lucro por unidade<strong>—</strong></span><span>Faturamento para pagar as despesas<strong>—</strong></span></div></div> : <>
@@ -246,19 +231,6 @@ export default function PricingCalculator({ portal = null }) {
             </article>; })}
             {result.company.totalFixed > 0 && <div className="pl-tax-total pr-breakeven"><div><span>Faturamento mínimo para pagar as despesas</span><strong data-testid="break-even">{brl(result.breakEvenRevenue)}</strong></div><p>Despesas fixas de {brl(result.company.totalFixed)}{result.company.extraFixed ? ' (com o DAS do MEI)' : ''} ÷ margem de contribuição de {percent(result.contributionRate)}{result.products.length > 1 ? (result.mix === 'quantity' ? ', pelas unidades vendidas de cada produto' : ', pela média dos produtos') : ''}{vat ? '. Valor sem CBS/IBS' : ''}. Abaixo disso a empresa tem prejuízo.</p></div>}
             {result.warnings.map(warning => <div key={warning} className="pl-warning pl-warning-block"><AlertTriangle size={17} /><p>{warning}</p></div>)}
-            <section className="pr-ai" aria-label="Análise com inteligência artificial">
-              <div className="pr-ai-head"><Sparkles size={18} /><h3>Análise do cenário com IA</h3></div>
-              {!analysis ? <>
-                <p>A IA lê os números desta simulação e aponta o que merece atenção: margens, taxas, despesas e o efeito dos tributos de 2027.</p>
-                <button type="button" className="pl-button pl-primary pl-full" onClick={analyze} disabled={analyzing}><Sparkles size={17} />{analyzing ? 'Analisando…' : 'Analisar com IA'}</button>
-              </> : <div data-testid="ai-analysis">
-                <p className="pr-ai-summary">{analysis.summary}</p>
-                <ul>{analysis.points.map(point => <li key={point.title}><b>{point.title}</b> {point.text}</li>)}</ul>
-                {analysis.cautions.length > 0 && <p className="pr-ai-caution">{analysis.cautions.join(' ')}</p>}
-              </div>}
-              {analysisError && <div className="pl-error" role="alert"><AlertTriangle size={18} /><span>{analysisError}</span></div>}
-              <small>Texto gerado por inteligência artificial, apenas como orientação. Pode conter erros: confira com sua contabilidade.</small>
-            </section>
             <details className="pl-details"><summary>Como o preço é calculado</summary><p>Preço sem CBS/IBS = (custo do produto − crédito da compra + frete e outros custos) ÷ (1 − impostos no preço − despesas fixas − margem − cartão e comissão). Cartão e comissão incidem sobre o valor final, com CBS/IBS. O resultado é arredondado para cima no centavo.</p>{vat && <p>Valor final = preço sem CBS/IBS + CBS/IBS de {percent(result.company.vatRate)} sobre {result.company.vatBase < 1 ? 'o preço sem o ICMS' : 'o preço'}. A CBS/IBS é repassada ao cliente e paga descontando o crédito das compras; por isso não reduz o lucro.</p>}<p>Margem de contribuição = preço sem CBS/IBS − custos do produto − impostos no preço − cartão − comissão. É o que sobra de cada venda para pagar as despesas fixas e gerar lucro.</p>{portal && result.company.detail.band === null && <p>Simples: alíquota de {percent(result.company.detail.effective)} informada pela contabilidade{result.company.regime.id === 'hibrido' ? `, sem a parte de CBS/IBS (${percent(result.company.detail.share)} do DAS)` : ''}.</p>}{result.company.detail.band && <p>Simples: faixa {result.company.detail.band}, alíquota nominal {percent(result.company.detail.nominal)}, parcela a deduzir {brl(result.company.detail.deduction)}, alíquota efetiva {percent(result.company.detail.effective)}{result.company.regime.id === 'hibrido' ? `, sem a parte de CBS/IBS (${percent(result.company.detail.share)} do DAS)` : ''}.</p>}</details>
             <button type="button" onClick={download} disabled={exporting} className="pl-button pl-secondary pl-full"><Download size={17} />{exporting ? 'Gerando PDF…' : 'Baixar preços em PDF'}</button>
           </>}

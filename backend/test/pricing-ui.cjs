@@ -19,15 +19,8 @@ async function main() {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1100 }, acceptDownloads: true });
     const errors = [], apiRequests = [];
     page.on('pageerror', error => errors.push(error.message));
-    const aiCalls = []; let aiStatus = 200;
     await page.route('**/api/**', route => {
       const url = route.request().url();
-      if (url.endsWith('/api/public/pricing-analysis')) {
-        aiCalls.push(route.request().postDataJSON());
-        return aiStatus === 200
-          ? route.fulfill({ status: 200, json: { summary: 'A camiseta está com prejuízo no preço atual.', points: [{ title: 'Revise o preço', text: 'O preço de R$ 70,00 não cobre os custos.' }, { title: 'Taxas', text: 'Cartão e comissão pesam 5%.' }], cautions: ['Estimativa com os dados informados.'], remaining: 2 } })
-          : route.fulfill({ status: 429, json: { error: 'Você já usou as análises por IA de hoje. Amanhã libera de novo.' } });
-      }
       apiRequests.push(url); return route.fulfill({ status: 401, json: { error: 'expired' } });
     });
     const origin = process.env.TEST_BASE_URL || `http://127.0.0.1:${server.address().port}`;
@@ -86,12 +79,7 @@ async function main() {
     assert.match(await page.getByTestId('price-1').textContent(), /32,79/); // 20 / (1 - 4% - 15% - 20%) = 32,786...
     assert.ok(await page.getByTestId('product-0').textContent().then(text => text.includes('Cartão ou marketplace · 3%') && text.includes('2,50')));
     await page.getByTestId('break-even').waitFor();
-    // Análise por IA: só números da simulação, resultado na tela e no PDF.
-    await page.getByRole('button', { name: 'Analisar com IA' }).click();
-    await page.getByTestId('ai-analysis').waitFor();
-    assert.equal(aiCalls.length, 1);
-    assert.equal(aiCalls[0].summary.year, 2027); assert.equal(aiCalls[0].summary.products[0].suggestedPrice, 83.34);
-    assert.match(await page.getByTestId('ai-analysis').textContent(), /Revise o preço/);
+    assert.equal(await page.getByText(/\bIA\b|inteligência artificial/).count(), 0);
     await page.screenshot({ path: path.join(output, 'desktop.png'), fullPage: true });
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Baixar preços em PDF' }).click();
@@ -99,13 +87,12 @@ async function main() {
         const bytes = fs.readFileSync(await downloaded.path()); fs.writeFileSync(path.join(output, 'precificacao.pdf'), bytes);
     const parsed = await parsePdf(bytes);
     assert.ok(parsed.numpages >= 2);
-    for (const expected of [/Camiseta/, /Boné/, /83,34/, /32,79/, /LUCRO POR UNIDADE/, /prejuízo/, /FATURAMENTO MÍNIMO/, /2027/, /Análise do cenário com IA/, /Revise o preço/, /Premissas/, /Fontes oficiais/]) assert.match(parsed.text, expected);
+    for (const expected of [/Camiseta/, /Boné/, /83,34/, /32,79/, /LUCRO POR UNIDADE/, /prejuízo/, /FATURAMENTO MÍNIMO/, /2027/, /Premissas/, /Fontes oficiais/]) assert.match(parsed.text, expected);
     assert.equal(downloaded.suggestedFilename(), 'precificacao-produtos-2027.pdf');
     // Alterar um dado apaga o resultado antigo.
     await first.getByRole('button', { name: /Camiseta/, expanded: false }).click();
     await first.getByRole('spinbutton', { name: /^Margem/ }).fill('85');
     assert.equal(await page.getByTestId('price-0').count(), 0);
-    assert.equal(await page.getByTestId('ai-analysis').count(), 0);
     await page.getByRole('button', { name: 'Calcular preços' }).click();
     await page.getByRole('alert').filter({ hasText: /100%/ }).waitFor();
     await first.getByRole('spinbutton', { name: /^Margem/ }).fill('10');
@@ -129,10 +116,6 @@ async function main() {
     assert.match(await page.getByTestId('price-0').textContent(), /91,96/);
     assert.match(await page.getByTestId('vat-0').textContent(), /8,74/);
     assert.match(await page.getByTestId('vat-rate').textContent(), /10,5%/);
-    // Limite da IA aparece em linguagem simples.
-    aiStatus = 429;
-    await page.getByRole('button', { name: 'Analisar com IA' }).click();
-    await page.getByRole('alert').filter({ hasText: /análises por IA de hoje/ }).waitFor();
     // Lucro Presumido com ICMS de 18%.
     await page.getByRole('tab', { name: 'Empresa' }).click();
     await page.getByLabel('Regime de tributação').selectOption('presumido');
@@ -185,7 +168,7 @@ async function main() {
     await page.evaluate(() => localStorage.clear());
     await page.goto(origin + '/financeiro'); await page.waitForURL('**/login');
     assert.deepEqual(errors, []);
-    console.log('PASS: public no-login access, 2027 Simples/híbrido/MEI/Presumido, AI analysis and limit, multiple products, current price, break-even, invalidation, PDF, mobile, private route protection');
+    console.log('PASS: public no-login access, 2027 Simples/híbrido/MEI/Presumido, multiple products, current price, break-even, invalidation, PDF, mobile, private route protection');
   } finally { if (browser) await browser.close(); await new Promise(resolve => server.close(resolve)); }
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

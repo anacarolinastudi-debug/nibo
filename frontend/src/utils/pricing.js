@@ -184,24 +184,3 @@ export function calculatePricing(input) {
   for (const item of products) if (item.current && item.current.profit < 0) warnings.push(`${item.name}: no preço atual de ${brl(item.current.price)} a venda dá prejuízo.`);
   return { year: RULE_YEAR, company, products, mix: weighted ? 'quantity' : 'average', contributionRate, breakEvenRevenue, warnings };
 }
-
-// Resumo enviado à análise por IA: só números da simulação, sem nada que identifique a empresa.
-export function analysisSummary(result) {
-  const pct = value => Math.round(value * 10000) / 100;
-  const { company } = result;
-  return {
-    year: result.year, regime: company.regime.label, activity: company.activity.label,
-    monthlyRevenue: company.monthlyRevenue, fixedExpenses: company.totalFixed, fixedRatePercent: pct(company.fixedRate),
-    taxInPricePercent: pct(company.insideRate), vatOutsidePercent: pct(company.vatRate * company.vatBase), buyerCreditPercent: pct(company.buyerCreditRate),
-    simplesBand: company.detail.band ?? null, icmsPercent: company.detail.icms !== undefined ? pct(company.detail.icms) : null,
-    breakEvenRevenue: result.breakEvenRevenue, contributionMarginPercent: pct(result.contributionRate),
-    products: result.products.map(item => ({
-      name: item.name.slice(0, 80), cost: item.cost, otherCosts: item.variable, purchaseCredit: item.credit,
-      cardPercent: pct(item.cardRate), commissionPercent: pct(item.commissionRate), targetMarginPercent: pct(item.marginRate),
-      suggestedPrice: item.price, priceWithoutVat: item.net, profitPerUnit: item.profit, profitPercent: pct(item.profitRate),
-      contributionPercent: pct(item.contributionRate), breakEvenUnits: item.breakEvenUnits, unitsPerMonth: item.quantity ?? null,
-      currentPrice: item.current?.price ?? null, currentProfitPerUnit: item.current?.profit ?? null, currentProfitPercent: item.current ? pct(item.current.profitRate) : null,
-    })),
-    warnings: result.warnings.map(text => text.slice(0, 300)),
-  };
-}

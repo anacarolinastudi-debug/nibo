@@ -53,7 +53,7 @@ async function main() {
     const status = () => client.getByTestId('save-status');
     await client.goto(link);
     await client.getByRole('heading', { name: 'Loja da Maria', exact: true }).waitFor();
-    assert.match(await client.getByTestId('tax-config').textContent(), /Lucro Presumido.*Comércio.*ICMS de 18%/);
+    assert.equal(await client.getByText(/Configurado pela sua contabilidade|\bIA\b/).count(), 0);
     assert.equal(await client.getByRole('combobox').count(), 0, 'cliente não altera os tributos');
     assert.equal(await client.getByRole('button', { name: 'Limpar dados' }).count(), 0);
     await client.waitForTimeout(1200); assert.equal(db.rows[0].version, 0, 'abrir a página não grava nada');
@@ -118,8 +118,9 @@ async function main() {
     await office.screenshot({ path: path.join(output, 'escritorio-simples.png') });
     await office.getByRole('button', { name: 'Salvar' }).click();
     await office.getByText('Simples Nacional', { exact: false }).first().waitFor();
+    const saved = client.waitForResponse(response => response.request().method() === 'PUT');
     await client.getByRole('spinbutton', { name: 'Aluguel' }).fill('2000');
-    await client.getByTestId('tax-config').filter({ hasText: /Simples Nacional.*alíquota de 6,5%/ }).waitFor();
+    await saved; await status().filter({ hasText: /Salvo em/ }).waitFor();
     await client.getByRole('tab', { name: 'Produtos' }).click();
     await client.getByRole('button', { name: 'Calcular preços' }).click();
     assert.match(await client.getByTestId('tax-rate').textContent(), /^6,5%$/);
@@ -136,7 +137,9 @@ async function main() {
     assert.equal(await client.getByRole('spinbutton', { name: 'Valor de Total informado antes' }).inputValue(), '5000');
     assert.match(await client.getByTestId('expenses-total').textContent(), /5\.000,00/);
 
-    await client.getByTestId('tax-config').filter({ hasText: /receita de 12 meses/ }).waitFor();
+    await client.getByRole('tab', { name: 'Produtos' }).click();
+    await client.getByRole('button', { name: 'Calcular preços' }).click();
+    assert.match(await client.getByTestId('tax-rate').textContent(), /^4,5%$/);
     await office.reload();
     await office.getByText(/Alíquota 4,5%/).waitFor();
     await office.getByRole('button', { name: 'Editar Loja da Maria' }).click();
