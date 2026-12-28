@@ -58,13 +58,22 @@ async function main() {
     assert.equal(await client.getByRole('button', { name: 'Limpar dados' }).count(), 0);
     await client.waitForTimeout(1200); assert.equal(db.rows[0].version, 0, 'abrir a página não grava nada');
     await client.getByRole('spinbutton', { name: /^Faturamento médio/ }).fill('20000');
-    await client.getByRole('spinbutton', { name: /^Despesas fixas/ }).fill('3000');
+    await client.getByRole('spinbutton', { name: 'Aluguel' }).fill('1500.50');
+    await client.getByRole('spinbutton', { name: /^Funcionários/ }).fill('1000');
+    await client.getByRole('button', { name: 'Adicionar outra despesa' }).click();
+    await client.getByRole('textbox', { name: 'Nome da despesa' }).fill('Marketing');
+    await client.getByRole('spinbutton', { name: 'Valor de Marketing' }).fill('499.50');
+    assert.match(await client.getByTestId('expenses-total').textContent(), /3\.000,00/);
+    assert.ok(await client.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await client.screenshot({ path: path.join(output, 'despesas.png'), fullPage: true });
     await client.getByRole('button', { name: 'Continuar' }).click();
     const product = client.getByRole('group', { name: 'Produto 1' });
     await product.getByLabel('Nome do produto').fill('Camiseta');
     for (const [label, value] of [['Custo', '50'], ['Crédito', '5'], ['Frete', '5'], ['Taxa', '3'], ['Comissão', '2'], ['Margem', '10']]) await product.getByRole('spinbutton', { name: new RegExp(`^${label}`) }).fill(value);
     await status().filter({ hasText: /Salvo em/ }).waitFor();
     assert.equal(db.rows[0].data.products[0].cost, '50');
+    assert.equal(db.rows[0].data.fixedExpenses, '3000');
+    assert.deepEqual(db.rows[0].data.expenses.at(-1), { key: 'other', name: 'Marketing', value: '499.50' });
     await client.getByRole('button', { name: 'Calcular preços' }).click();
     assert.match(await client.getByTestId('price-0').textContent(), /110,18/);
     assert.ok(await client.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -86,7 +95,9 @@ async function main() {
     const second = await open({ width: 1280, height: 900 });
     await second.goto(link);
     assert.equal(await second.getByRole('spinbutton', { name: /^Faturamento médio/ }).inputValue(), '20000');
-    await second.getByRole('spinbutton', { name: /^Despesas fixas/ }).fill('4000');
+    assert.equal(await second.getByRole('spinbutton', { name: 'Valor de Marketing' }).inputValue(), '499.50');
+    await second.getByRole('button', { name: 'Remover Marketing' }).click();
+    await second.getByRole('spinbutton', { name: 'Aluguel' }).fill('3000');
     await second.getByTestId('save-status').filter({ hasText: /Salvo em/ }).waitFor();
     await second.waitForFunction(() => !/Salvando/.test(document.querySelector('[data-testid=save-status]').textContent));
     await product.getByLabel('Nome do produto').fill('Camiseta azul');
@@ -94,7 +105,7 @@ async function main() {
     assert.equal(db.rows[0].data.fixedExpenses, '4000');
     await client.getByRole('button', { name: 'Recarregar' }).click();
     await status().waitFor();
-    assert.equal(await client.getByRole('spinbutton', { name: /^Despesas fixas/ }).inputValue(), '4000');
+    assert.match(await client.getByTestId('expenses-total').textContent(), /4\.000,00/);
 
     // Escritório muda o regime; o cliente recebe os tributos novos sem perder os dados.
     await office.reload();
@@ -105,9 +116,16 @@ async function main() {
     await office.getByLabel(/Receita bruta/).fill('120000');
     await office.getByRole('button', { name: 'Salvar' }).click();
     await office.getByText('Simples Nacional', { exact: false }).first().waitFor();
-    await client.getByRole('spinbutton', { name: /^Despesas fixas/ }).fill('3000');
+    await client.getByRole('spinbutton', { name: 'Aluguel' }).fill('2000');
     await client.getByTestId('tax-config').filter({ hasText: /Simples Nacional/ }).waitFor();
     assert.equal(db.rows[0].data.fixedExpenses, '3000');
+
+    // Dados salvos antes da lista existir (só o total) continuam valendo.
+    await status().filter({ hasText: /Salvo em/ }).waitFor();
+    delete db.rows[0].data.expenses; db.rows[0].data.fixedExpenses = '5000';
+    await client.goto(link);
+    assert.equal(await client.getByRole('spinbutton', { name: 'Valor de Total informado antes' }).inputValue(), '5000');
+    assert.match(await client.getByTestId('expenses-total').textContent(), /5\.000,00/);
 
     office.on('dialog', dialog => dialog.accept());
     await office.getByRole('button', { name: 'Desativar o link de Loja da Maria' }).click();

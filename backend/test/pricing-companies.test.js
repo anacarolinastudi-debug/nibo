@@ -38,6 +38,10 @@ test('office registers, client fills through the link and data persists', () => 
   const saved = await call('PUT', link, { version: 0, data });
   assert.equal(saved.status, 200); assert.equal(saved.body.version, 1); assert.ok(saved.body.savedAt);
   assert.deepEqual((await call('GET', link)).body.data, data);
+  const itemized = { ...data, fixedExpenses: '1500', expenses: [{ key: 'rent', name: 'Aluguel', value: '1200' }, { key: 'other', name: 'Marketing', value: '300' }] };
+  assert.equal((await call('PUT', link, { version: 1, data: itemized })).status, 200);
+  assert.deepEqual((await call('GET', link)).body.data.expenses, itemized.expenses);
+  assert.equal((await call('PUT', link, { version: 2, data: { ...data, expenses: [{ key: 'x', name: '', value: '1' }] } })).status, 400);
   // Outra aba com versão antiga não apaga o que foi salvo.
   assert.equal((await call('PUT', link, { version: 0, data: { ...data, monthlyRevenue: '1' } })).status, 409);
   assert.equal(db.rows[0].data.monthlyRevenue, '20000');

@@ -42,3 +42,16 @@
 .pr-saved { display:flex; align-items:center; gap:6px; margin:0; font-size:12px; color:#2b7a57; white-space:nowrap; }
 .pl-heading .pl-error { margin-top:0; max-width:380px; }
 @media(max-width:760px) { .pr-saved { white-space:normal; } }
+.pr-expenses { border:1px solid #dce3e9; border-radius:6px; padding:12px 16px 14px; margin:0 0 18px; min-width:0; }
+.pr-expenses legend { font-size:13px; font-weight:600; padding:0 6px; margin-left:-6px; }
+.pr-expenses>small { display:block; font-size:12px; color:#6b7780; margin-bottom:12px; }
+.pr-expense { display:flex; align-items:center; gap:10px; margin-bottom:8px; font-size:13px; }
+.pr-expense>label,.pr-expense>.pr-expense-name { flex:1; min-width:0; }
+.pr-expense>.pl-input-wrap { width:150px; flex-shrink:0; }
+.pr-expense input { width:100%; height:38px; border:1px solid #ccd6df; border-radius:4px; padding:8px 12px; font-size:14px; background:#fff; }
+.pr-expense .pl-input-wrap>span { top:9px; }
+.pr-expense .pl-input-wrap>input { padding-left:40px; }
+.pr-expense>button { width:32px; height:38px; display:grid; place-items:center; color:#9a4a3e; flex-shrink:0; }
+.pr-expense-total { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin:14px 0 0; padding-top:12px; border-top:1px solid #e1e7ec; font-size:13px; font-weight:600; }
+.pr-expense-total strong { font-size:18px; color:#075f9d; font-variant-numeric:tabular-nums; }
+@media(max-width:760px) { .pr-expenses { padding:10px 12px 12px; } .pr-expense>.pl-input-wrap { width:128px; } .pr-expense>button { width:26px; } }

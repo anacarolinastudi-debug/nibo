@@ -8,8 +8,20 @@ const PATH = '/calculadora-precificacao';
 const API = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
 let nextId = 1;
 const newProduct = () => ({ id: nextId++, name: '', cost: '', credit: '', variable: '', card: '', commission: '', margin: '', currentPrice: '', quantity: '' });
-const initialCompany = { regime: '', activityId: '', revenue12: '', monthlyRevenue: '', fixedExpenses: '', icms: '', meiDas: String(MEI_DAS_ESTIMATE) };
+const initialCompany = { regime: '', activityId: '', revenue12: '', monthlyRevenue: '', icms: '', meiDas: String(MEI_DAS_ESTIMATE) };
 const brl = value => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+// Despesas fixas mais comuns; as demais entram pelo botão "Adicionar outra despesa" (key 'other').
+const EXPENSES = [['rent', 'Aluguel'], ['staff', 'Funcionários (salários e encargos)'], ['owner', 'Pró-labore'], ['energy', 'Energia'], ['water', 'Água'], ['internet', 'Internet e telefone'], ['accounting', 'Contador'], ['software', 'Sistemas e assinaturas']];
+const MAX_EXPENSES = 40;
+const newExpense = (name = '', value = '') => ({ id: nextId++, key: 'other', name, value });
+function startExpenses(data) {
+  const saved = data?.expenses;
+  const list = EXPENSES.map(([key, name]) => ({ id: key, key, name, value: saved?.find(item => item.key === key)?.value ?? '' }));
+  if (saved) return [...list, ...saved.filter(item => item.key === 'other').map(item => newExpense(item.name, item.value))];
+  // Quem salvou só o total, antes da lista existir, não perde o valor.
+  return Number(data?.fixedExpenses) ? [...list, newExpense('Total informado antes', data.fixedExpenses)] : list;
+}
+const sumExpenses = list => Math.round(list.reduce((sum, item) => sum + (Number(item.value) || 0), 0) * 100) / 100;
 const PRODUCT_FIELDS = ['name', 'cost', 'credit', 'variable', 'card', 'commission', 'margin', 'currentPrice', 'quantity'];
 // No link da empresa, o tributário vem do escritório e o restante do que o cliente já salvou.
 const taxFields = config => Object.fromEntries(['regime', 'activityId', 'revenue12', 'icms', 'meiDas'].filter(key => config[key] !== undefined).map(key => [key, String(config[key])]));
@@ -32,7 +44,8 @@ function Row({ label, value, total = false, id, minus = false }) {
 }
 
 export default function PricingCalculator({ portal = null }) {
-  const [company, setCompany] = useState(() => portal ? { ...initialCompany, ...taxFields(portal.config), monthlyRevenue: portal.data?.monthlyRevenue ?? '', fixedExpenses: portal.data?.fixedExpenses ?? '' } : initialCompany);
+  const [company, setCompany] = useState(() => portal ? { ...initialCompany, ...taxFields(portal.config), monthlyRevenue: portal.data?.monthlyRevenue ?? '' } : initialCompany);
+  const [expenses, setExpenses] = useState(() => startExpenses(portal?.data));
   const [products, setProducts] = useState(() => portal?.data?.products?.length ? portal.data.products.map(item => ({ ...newProduct(), ...item })) : [newProduct()]);
   const [tab, setTab] = useState('company');
   const [result, setResult] = useState(null);
@@ -53,16 +66,20 @@ export default function PricingCalculator({ portal = null }) {
   }, [config]);
   // Salva quando o cliente muda algo (não ao abrir a página).
   const onChange = portal?.onChange;
-  const { monthlyRevenue, fixedExpenses } = company;
+  const { monthlyRevenue } = company;
+  const totalExpenses = sumExpenses(expenses);
   const lastSaved = useRef(null);
   useEffect(() => {
     if (!onChange) return;
-    const data = { monthlyRevenue, fixedExpenses, products: products.map(item => Object.fromEntries(PRODUCT_FIELDS.map(key => [key, item[key]]))) };
+    const data = { monthlyRevenue, fixedExpenses: String(sumExpenses(expenses)), expenses: expenses.map(({ key, name, value }) => ({ key, name, value })), products: products.map(item => Object.fromEntries(PRODUCT_FIELDS.map(key => [key, item[key]]))) };
     const text = JSON.stringify(data);
     if (lastSaved.current !== null && lastSaved.current !== text) onChange(data);
     lastSaved.current = text;
-  }, [onChange, monthlyRevenue, fixedExpenses, products]);
+  }, [onChange, monthlyRevenue, expenses, products]);
   const changeCompany = name => value => { setCompany(current => ({ ...current, [name]: value })); invalidate(); };
+  const changeExpense = (id, name) => value => { setExpenses(list => list.map(item => item.id === id ? { ...item, [name]: value } : item)); invalidate(); };
+  const addExpense = () => { setExpenses(list => [...list, newExpense()]); invalidate(); };
+  const removeExpense = id => { setExpenses(list => list.filter(item => item.id !== id)); invalidate(); };
   const changeProduct = (id, name) => value => { setProducts(list => list.map(item => item.id === id ? { ...item, [name]: value } : item)); invalidate(); };
   function addProduct() { setProducts(list => [...list, newProduct()]); invalidate(); }
   function removeProduct(id) { setProducts(list => list.filter(item => item.id !== id)); invalidate(); }
@@ -73,8 +90,10 @@ export default function PricingCalculator({ portal = null }) {
   function simulate(event) {
     event.preventDefault();
     try {
+      const wrong = expenses.find(item => Number(item.value) < 0);
+      if (wrong) throw new Error(`${wrong.name || 'Outra despesa'}: informe um valor positivo.`);
       const calculation = calculatePricing({
-        ...company, revenue12: number(company.revenue12), monthlyRevenue: number(company.monthlyRevenue), fixedExpenses: number(company.fixedExpenses) ?? 0, icms: number(company.icms), meiDas: number(company.meiDas),
+        ...company, revenue12: number(company.revenue12), monthlyRevenue: number(company.monthlyRevenue), fixedExpenses: totalExpenses, icms: number(company.icms), meiDas: number(company.meiDas),
         products: products.map((item, index) => ({ name: item.name.trim() || `Produto ${index + 1}`, cost: number(item.cost), credit: number(item.credit), variable: number(item.variable) ?? 0, card: number(item.card), commission: number(item.commission), margin: number(item.margin), currentPrice: number(item.currentPrice), quantity: number(item.quantity) })),
       });
       setResult(calculation); setError(''); setAnalysis(null); setAnalysisError('');
@@ -108,7 +127,7 @@ export default function PricingCalculator({ portal = null }) {
     try { await navigator.clipboard.writeText(`${window.location.origin}${PATH}`); setCopied(true); window.setTimeout(() => setCopied(false), 2500); }
     catch { setError('Não foi possível copiar o link. O endereço desta página pode ser compartilhado diretamente.'); }
   }
-  function reset() { setCompany(initialCompany); setProducts([newProduct()]); invalidate(); setTab('company'); }
+  function reset() { setCompany(initialCompany); setExpenses(startExpenses()); setProducts([newProduct()]); invalidate(); setTab('company'); }
   const tabs = [['company', Building2, 'Empresa'], ['products', Package, 'Produtos']];
   const regime = company.regime;
   const credits = regime === 'presumido' || regime === 'hibrido';
@@ -132,7 +151,17 @@ export default function PricingCalculator({ portal = null }) {
             {regime === 'presumido' && <Field label="Alíquota de ICMS da venda" kind="percent" value={company.icms} onChange={changeCompany('icms')} required hint="Alíquota que incide na sua venda. IRPJ e CSLL (2,28%) entram sozinhos; CBS/IBS de 10,5% são somados por fora, sem o ICMS na base." />}
             </>}
             <Field label="Faturamento médio por mês" value={company.monthlyRevenue} onChange={changeCompany('monthlyRevenue')} required hint={credits ? 'Sem CBS/IBS. Usado para dividir as despesas fixas entre as vendas.' : 'Usado para dividir as despesas fixas entre as vendas.'} />
-            <Field label="Despesas fixas por mês" value={company.fixedExpenses} onChange={changeCompany('fixedExpenses')} hint="Aluguel, salários e encargos, pró-labore, contador, internet, sistemas. Não inclua o custo dos produtos." />
+            <fieldset className="pr-expenses">
+              <legend>Despesas fixas por mês</legend>
+              <small>Preencha só o que a empresa tem. Não inclua o custo dos produtos{regime === 'mei' ? ' nem o DAS, que já é somado' : ' nem os impostos sobre as vendas'}.</small>
+              {expenses.map(item => <div key={item.id} className="pr-expense">
+                {item.key === 'other' ? <input className="pr-expense-name" value={item.name} onChange={event => changeExpense(item.id, 'name')(event.target.value)} placeholder="Nome da despesa" aria-label="Nome da despesa" maxLength={80} /> : <label htmlFor={`pr-expense-${item.id}`}>{item.name}</label>}
+                <div className="pl-input-wrap"><span aria-hidden="true">R$</span><input id={`pr-expense-${item.id}`} aria-label={item.key === 'other' ? `Valor de ${item.name || 'outra despesa'}` : undefined} value={item.value} onChange={event => changeExpense(item.id, 'value')(event.target.value)} type="number" inputMode="decimal" step=".01" min="0" max="100000000" placeholder="0,00" /></div>
+                {item.key === 'other' && <button type="button" onClick={() => removeExpense(item.id)} aria-label={`Remover ${item.name || 'despesa'}`}><Trash2 size={15} /></button>}
+              </div>)}
+              {expenses.length < MAX_EXPENSES && <button type="button" className="pl-button pl-secondary pl-full" onClick={addExpense}><Plus size={16} /> Adicionar outra despesa</button>}
+              <p className="pr-expense-total"><span>Total das despesas fixas</span><strong data-testid="expenses-total">{brl(totalExpenses)}</strong></p>
+            </fieldset>
             <button type="button" className="pl-button pl-primary pl-full" onClick={goToProducts}>Continuar <ArrowRight size={17} /></button>
           </div>
           <div role="tabpanel" id="pr-panel-products" aria-labelledby="pr-tab-products" hidden={tab !== 'products'}>

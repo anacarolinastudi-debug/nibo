@@ -17,6 +17,8 @@ const companySchema = z.object({ name: z.string().trim().min(2).max(120), client
 const typed = z.string().max(20).regex(/^[-+\deE.]*$/);
 const dataSchema = z.object({
   monthlyRevenue: typed, fixedExpenses: typed,
+  // Itens que formam o total de fixedExpenses (opcional: dados salvos antes da lista só têm o total).
+  expenses: z.array(z.object({ key: z.enum(['rent', 'staff', 'owner', 'energy', 'water', 'internet', 'accounting', 'software', 'other']), name: z.string().max(80), value: typed }).strict()).max(40).optional(),
   products: z.array(z.object({
     name: z.string().max(80), cost: typed, credit: typed, variable: typed, card: typed,
     commission: typed, margin: typed, currentPrice: typed, quantity: typed,

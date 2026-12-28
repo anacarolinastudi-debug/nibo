@@ -42,7 +42,8 @@ async function main() {
     await page.getByLabel('Tipo de atividade').selectOption('commerce');
     await page.getByRole('spinbutton', { name: /^Receita bruta/ }).fill('120000');
     await page.getByRole('spinbutton', { name: /^Faturamento médio/ }).fill('20000');
-    await page.getByRole('spinbutton', { name: /^Despesas fixas/ }).fill('3000');
+    await page.getByRole('spinbutton', { name: 'Aluguel' }).fill('3000');
+    assert.match(await page.getByTestId('expenses-total').textContent(), /3\.000,00/);
     await page.getByRole('button', { name: 'Continuar' }).click();
     const first = page.getByRole('group', { name: 'Produto 1' });
     await first.getByLabel('Nome do produto').fill('Camiseta');
